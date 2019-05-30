@@ -56,6 +56,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import com.codename1.io.Util; //THJ
+import java.util.Calendar;
+import java.util.TimeZone;
 
 /**
  * The ParseObject is a local representation of data that can be saved and
@@ -97,7 +99,7 @@ public class ParseObject implements IPersistable, Externalizable {
         return "ParseObject";
     }
 
-    private static boolean doNotExternalizeObjectDataForReferencesParseObjects;
+    private static boolean doNotExternalizeObjectDataForReferencesParseObjects=false;
 
     @Override
     public void externalize(DataOutputStream out) throws IOException {
@@ -661,6 +663,14 @@ public class ParseObject implements IPersistable, Externalizable {
                 return;
             }
         }
+        //THJ: more general vay to avoid saving objects where value have not actually changed //NOPE! Doesn't work since getList will return the original list=> when calling setList it will be same object and thus no differences!
+//        if (isDataAvailable(key)) {
+//            Object oldValue = get(key);
+////            if (oldValue != null && value.equals((oldValue))) {
+//            if (value!=null && value.equals((oldValue))) {
+//                return;
+//            }
+//        }
 
         //THJ - lines below an optimization to avoid saving Lists to Parse server when the content (the objects and their sequence) has not changed
         //THJ: this optimizaiton doesn't work since the same list instance is used, instead optimize by only calling put() the list if actually changed
@@ -712,7 +722,7 @@ public class ParseObject implements IPersistable, Externalizable {
     @Override
     public void save() throws ParseException {
 
-        if (!isDirty() && objectId != null) { //THJ: added "&& objectId!=null" otherwise a new created object is not saved, which may be necessary to create relation to it from another object
+        if (!isDirty() && objectId != null) { //THJ: added "&& objectId!=null" otherwise a new created, but empty, object is not saved, which may be necessary to create relation to it from another object
             Logger.getInstance().warn("Ignoring request to save unchanged/empty"
                     + " object");
             return;
@@ -800,7 +810,7 @@ public class ParseObject implements IPersistable, Externalizable {
         if (getObjectIdP() == null) {
             LOGGER.error("Attempting to delete an object without an objectId.");
             throw new ParseException(ParseException.MISSING_OBJECT_ID,
-                    "Attempting to delete an object without an objectId.");
+                    "Attempting to delete an object without an objectId: "+this);
         }
 
         ParseCommand command = new ParseDeleteCommand(getEndPoint(), getObjectIdP());
@@ -1087,7 +1097,7 @@ public class ParseObject implements IPersistable, Externalizable {
     private void checkGetAccess(String key) {
         if (!isDataAvailable(key)) {
             throw new IllegalStateException(
-                    "ParseObject has no data for '" + key + "'. Call fetchIfNeeded() to get the data.");
+                    "ParseObject [" + this + "] has no data for '" + key + "'. Call fetchIfNeeded() to get the data.");
         }
     }
 

@@ -16,7 +16,6 @@
  * Original implementation adapted from Thiago Locatelli's Parse4J project
  * (see https://github.com/thiagolocatelli/parse4j)
  */
-
 package com.parse4cn1.encode;
 
 import ca.weblite.codename1.json.JSONArray;
@@ -133,7 +132,7 @@ public class ParseEncoder {
             }
             return json;
         }
-        
+
         if (value instanceof ParseQuery) {
             return ((ParseQuery) value).encode();
         }
@@ -176,8 +175,9 @@ public class ParseEncoder {
         }
 
 //        LOGGER.error("Object type not decoded: " + value.getClass().getCanonicalName()); //THJ
-        LOGGER.error("Object type not decoded: " + value==null?"null":value.getClass().getCanonicalName()); //THJ
+//        LOGGER.error("Object type not decoded: " + value==null?"null":value.getClass().getCanonicalName()); //THJ
+        LOGGER.error("Object type not encoded: " + (value == null ? "null" : value.toString())); //THJ
 //        throw new IllegalArgumentException("Invalid type for ParseObject: " + value.getClass().toString());
-        throw new IllegalArgumentException("Invalid type for ParseObject: " + value==null?"null":value.getClass().toString()); //THJ
+        throw new IllegalArgumentException("Invalid type for ParseObject: " + (value == null ? "null" : value.getClass().toString())); //THJ
     }
 }

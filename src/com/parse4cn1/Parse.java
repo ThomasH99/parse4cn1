@@ -31,6 +31,7 @@ import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 
 /**
  * The Parse class contains static functions, classes and interfaces that handle
@@ -127,7 +128,8 @@ public class Parse {
     private static final DateFormat dateFormat;
 
     static {
-        dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
+//        dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
+        dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ"); //THJ: removed '' around Z which hard-coded a Z instead of inserting the right (local) time zone
 
         ParseRegistry.registerDefaultSubClasses();
         ParseOperationDecoder.registerDefaultDecoders();
