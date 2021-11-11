@@ -37,6 +37,11 @@ import java.io.IOException;
         public Permissions() {
             
         }
+        
+        @Override
+        public String toString() { //THJ
+            return "R:"+readPermission+"/W:"+writePermission;
+        }
 
         @Override
         public int getVersion() {

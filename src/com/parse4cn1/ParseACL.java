@@ -47,9 +47,9 @@ public class ParseACL implements Externalizable {
     private static final Logger LOGGER = Logger.getInstance(); //THJ, copied from parse4cn1.ParseObject.java
     public static final String CLASS_NAME = "ParseACL"; //THJ
 
-
+//<editor-fold defaultstate="collapsed" desc="comment">
 //    private AtomicReference<ParseDefaultACLController> defaultACLController = new AtomicReference<>(); //THJ, copied from ParseCorePlugins.java
-//    
+//
 //      public ParseDefaultACLController getDefaultACLController() { //THJ, copied from ParseCorePlugins.java
 //    if (defaultACLController.get() == null) {
 //      ParseDefaultACLController controller = new ParseDefaultACLController();
@@ -78,9 +78,9 @@ public class ParseACL implements Externalizable {
 //            this.readPermission = permissions.readPermission;
 //            this.writePermission = permissions.writePermission;
 //        }
-//        
+//
 //        Permissions() {
-//            
+//
 //        }
 //
 //        @Override
@@ -170,7 +170,7 @@ public class ParseACL implements Externalizable {
 //        }
 //
 //    }
-
+//</editor-fold>
     private static ParseDefaultACLController getDefaultACLController() { //THJ, replaced by code copied from ParseCorePlugins
         return ParseCorePlugins.getInstance().getDefaultACLController();
     }
@@ -213,8 +213,17 @@ public class ParseACL implements Externalizable {
     public ParseACL() {
         permissionsById = new HashMap<String, Permissions>(); //new HashMap<>();
     }
-    
-        @Override
+
+    public String toString() { //THJ
+        String s = "";
+        for (String id : permissionsById.keySet()) {
+//            copy.permissionsById.put(id, new Permissions(permissionsById.get(id)));
+            s += "[" + id + ":" + permissionsById.get(id) + "]";
+        }
+        return s;
+    }
+
+    @Override
     public int getVersion() {
         return 0;
     }
@@ -227,16 +236,14 @@ public class ParseACL implements Externalizable {
 
     @Override
     public void internalize(int version, DataInputStream in) throws IOException {
-        permissionsById= (HashMap<String, Permissions>)Util.readObject(in);
-        shared = (Boolean)Util.readObject(in);
+        permissionsById = (HashMap<String, Permissions>) Util.readObject(in);
+        shared = (Boolean) Util.readObject(in);
     }
 
     @Override
     public String getObjectId() {
         return CLASS_NAME;
     }
-
-
 
     /* package */ ParseACL copy() {
         ParseACL copy = new ParseACL();
@@ -258,7 +265,7 @@ public class ParseACL implements Externalizable {
         this.shared = shared;
     }
 
-
+//<editor-fold defaultstate="collapsed" desc="comment">
     // Internally we expose the json object this wraps
 //    /* package */ JSONObject toJSONObject(ParseEncoder objectEncoder) { //THJ - not used
 //        JSONObject json = new JSONObject();
@@ -275,6 +282,7 @@ public class ParseACL implements Externalizable {
 //        }
 //        return json;
 //    }
+//</editor-fold>
 //    /* package */ JSONObject encode(ParseEncoder objectEncoder) { //THJ - not used
     /* package */ public JSONObject encode(IParseObjectEncodingStrategy objectEncoder) throws ParseException { //THJ - not used
         JSONObject json = new JSONObject();
@@ -294,6 +302,7 @@ public class ParseACL implements Externalizable {
         return json;
     }
 
+//<editor-fold defaultstate="collapsed" desc="comment">
     // A helper for creating a ParseACL from the wire.
     // We iterate over it rather than just copying to permissionsById so that we
     // can ensure it's the right format.
@@ -320,6 +329,7 @@ public class ParseACL implements Externalizable {
 //        }
 //        return acl;
 //    }
+//</editor-fold>
     /**
      * Creates an ACL where only the provided user has access.
      *
@@ -332,6 +342,7 @@ public class ParseACL implements Externalizable {
         setWriteAccess(owner, true);
     }
 
+//<editor-fold defaultstate="collapsed" desc="comment">
 //    /* package for tests */ void resolveUser(ParseUser user) {  //THJ
 //        if (user != unresolvedUser) {
 //            return;
@@ -350,6 +361,7 @@ public class ParseACL implements Externalizable {
 //    /* package */ ParseUser getUnresolvedUser() {
 //        return unresolvedUser;
 //    }
+//</editor-fold>
     // Helper for setting stuff
     private void setPermissionsIfNonEmpty(String userId, boolean readPermission, boolean writePermission) {
         if (!(readPermission || writePermission)) {
@@ -635,6 +647,7 @@ public class ParseACL implements Externalizable {
         setRoleWriteAccess(role.getName(), allowed);
     }
 
+//<editor-fold defaultstate="collapsed" desc="comment">
 //  private static class UserResolutionListener implements GetCallback<ParseObject> { //THJ
 //    private final WeakReference<ParseACL> parent;
 //
@@ -657,6 +670,7 @@ public class ParseACL implements Externalizable {
 //    }
 //
 //  }
+//</editor-fold>
 
     /* package for tests */ Map<String, Permissions> getPermissionsById() {
         return permissionsById;

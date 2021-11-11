@@ -44,13 +44,13 @@
         <echo>You can't run a library project</echo>
     </target>
 
-    <target name="Stubs">
+<!--    <target name="Stubs">
         <delete dir="build/stubs"/>
         <javadoc sourcepath="src"
             classpath="lib/CodenameOne.jar:lib/CLDC11.jar:lib/CN1JSON.jar"
             docletpath="Stubber.jar"
             doclet="com.codename1.build.client.StubGenerator"> 
-            <!-- TODO: Fix me!!! 
+             TODO: Fix me!!! 
 				Uncommenting causes the following error. Not entirely sure but maybe it has to do with
 				some of the currently commented out or included files. Check again after all files have been ported
 				and try to fix if it still occurs.
@@ -69,17 +69,18 @@
 				at com.sun.tools.javadoc.Main.execute(Main.java:64)
 				at com.sun.tools.javadoc.Main.main(Main.java:54)
 				javadoc: error - fatal exception
-			-->
-            <!-- <fileset dir="${src.dir}" excludes="*.java,${excludes}" includes="${includes}">
+			
+             <fileset dir="${src.dir}" excludes="*.java,${excludes}" includes="${includes}">
                 <filename name="**/*.java"/>
-            </fileset> -->
+            </fileset> 
          </javadoc>
-    </target>
+    </target>-->
 
-    <target name="-post-compile" depends="Stubs">
+    <!--<target name="-post-compile" depends="Stubs">-->
+    <target name="-post-compile" >
         <mkdir dir="build/lib" />
         <zip basedir="${build.classes.dir}" compress="false" destfile="build/lib/main.zip" />
-        <zip basedir="build/stubs" compress="false" destfile="build/lib/stubs.zip" />
+<!--        <zip basedir="build/stubs" compress="false" destfile="build/lib/stubs.zip" />-->
         <copy file="manifest.properties" todir="build/lib" />
         <antcall target="buildNativeIOS" />        
         <antcall target="buildNativeRIM" />        

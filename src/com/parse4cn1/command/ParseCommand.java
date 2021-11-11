@@ -71,7 +71,7 @@ public abstract class ParseCommand {
      */
     public ParseResponse perform() throws ParseException {
 
-        if (LOGGER.isDebugEnabled()) {
+        if (false && LOGGER.isDebugEnabled()) {
             LOGGER.debug("Data to be sent: " + data.toString());
         }
 
@@ -79,6 +79,11 @@ public abstract class ParseCommand {
         final ParseResponse response = new ParseResponse();
         final ConnectionRequest request = createConnectionRequest(response);
         setUpRequest(request);
+
+        if (LOGGER.isDebugEnabled()) {
+//            LOGGER.debug("Data to be sent: " + data.toString());
+            LOGGER.debug("parse4cn1: [" + request.getHttpMethod() + " " + request.getUrl() + "] - " + data.toString());
+        }
 
         if (progressCallback != null) {
             NetworkManager.getInstance().addProgressListener(new ActionListener() {
@@ -126,8 +131,10 @@ public abstract class ParseCommand {
         long commandReceived = System.currentTimeMillis();
 
         if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Parse " + request.getHttpMethod() + " Command took "
-                    + (commandReceived - commandStart) + " milliseconds\n");
+//            LOGGER.debug("Parse " + request.getHttpMethod() + " Command took " + (commandReceived - commandStart) + " milliseconds\n");
+            LOGGER.debug("parse4cn1: " + request.getHttpMethod() + " (" + (commandReceived - commandStart) + " ms). Response: "
+//                    + (request.getResponseData() == null ? "<null>" : request.getResponseData().toString()));
+                    + (request.getResponseData() == null ? "<null>" : new String(request.getResponseData())));
         }
 
         return response;
@@ -233,8 +240,8 @@ public abstract class ParseCommand {
     static protected String getUrl(final String endPoint, final String objectId) {
         String url = Parse.getParseAPIUrl(endPoint) + (objectId != null ? "/" + objectId : "");
 
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("Request URL: " + url);
+        if (false && LOGGER.isDebugEnabled()) {
+            LOGGER.debug("parse4cn1: Request URL: " + url);
         }
 
         return url;

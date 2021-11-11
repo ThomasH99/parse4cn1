@@ -181,8 +181,8 @@ public class ParseResponse {
     protected void extractResponseData(final ConnectionRequest request) {
         if (request.getResponseData() != null) {
             responseBody = request.getResponseData();
-            if (LOGGER.isDebugEnabled()) {
-                LOGGER.debug("Raw response (as string): " + new String(responseBody));
+            if (false&&LOGGER.isDebugEnabled()) {
+                LOGGER.debug("parse4cn1: Raw response (as string): " + new String(responseBody));
             }
             setStatusCode(request.getResponseCode());
         }

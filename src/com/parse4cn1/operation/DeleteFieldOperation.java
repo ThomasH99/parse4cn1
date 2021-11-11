@@ -16,20 +16,29 @@
  * Original implementation adapted from Thiago Locatelli's Parse4J project
  * (see https://github.com/thiagolocatelli/parse4j)
  */
-
 package com.parse4cn1.operation;
 
 import ca.weblite.codename1.json.JSONException;
 import ca.weblite.codename1.json.JSONObject;
+import com.codename1.io.Externalizable;
+import com.codename1.io.Util;
 import com.parse4cn1.ParseConstants;
 import com.parse4cn1.ParseException;
 import com.parse4cn1.ParseObject;
 import com.parse4cn1.encode.IParseObjectEncodingStrategy;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 
 /**
- * This class defines an operation to delete a field (key-value pair) from a ParseObject.
+ * This class defines an operation to delete a field (key-value pair) from a
+ * ParseObject.
  */
-public class DeleteFieldOperation implements ParseOperation {
+public class DeleteFieldOperation implements ParseOperation, Externalizable {
+
+    public DeleteFieldOperation() {
+
+    }
 
     @Override
     public Object apply(Object oldValue, ParseObject paramParseObject, String key) {
@@ -47,4 +56,23 @@ public class DeleteFieldOperation implements ParseOperation {
         }
         return output;
     }
+
+    @Override
+    public void externalize(DataOutputStream out) throws IOException {
+    }
+
+    @Override
+    public void internalize(int version, DataInputStream in) throws IOException {
+    }
+
+    @Override
+    public int getVersion() {
+        return 0;
+    }
+
+    @Override
+    public String getObjectId() {
+        return "DeleteFieldOperation";
+    }
+
 }

@@ -125,11 +125,14 @@ public class Parse {
     private static String mApplicationId;
     private static String mClientKey;
     private static String mApiEndpoint = null; //THJ copied from newer version
-    private static final DateFormat dateFormat;
+    private static final DateFormat readDateFormat;
+    private static final DateFormat writeDateFormat;
 
     static {
 //        dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
-        dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ"); //THJ: removed '' around Z which hard-coded a Z instead of inserting the right (local) time zone
+        readDateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ"); //THJ: removed '' around Z which hard-coded a Z instead of inserting the right (local) time zone
+        writeDateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ"); //THJ: removed '' around Z which hard-coded a Z instead of inserting the right (local) time zone
+//        dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSz"); //THJ: removed '' around Z which hard-coded a Z instead of inserting the right (local) time zone
 
         ParseRegistry.registerDefaultSubClasses();
         ParseOperationDecoder.registerDefaultDecoders();
@@ -223,7 +226,7 @@ public class Parse {
      * type</a>.
      */
     static public synchronized String encodeDate(Date date) {
-        return dateFormat.format(date);
+        return writeDateFormat.format(date);
     }
 
     /**
@@ -257,7 +260,8 @@ public class Parse {
                 int sec = Integer.valueOf(dateString.substring(17, 19));
                 int milli = Integer.valueOf(dateString.substring(20, 23));
 
-                Calendar cal = Calendar.getInstance();
+                Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+//                cal.setTimeZone(TimeZone.getTimeZone("UTC")); //THJ: "UTC" (=="Z") added since Calendar.getInstance() will otherwise interpret date as local time zone!!
                 cal.set(Calendar.YEAR, year);
                 cal.set(Calendar.MONTH, month - 1); // month is 0-based.
                 cal.set(Calendar.DAY_OF_MONTH, day);
@@ -277,7 +281,7 @@ public class Parse {
         try {
             if (!parsed) {
                 // Fallback to default and hope for the best
-                parsedDate = dateFormat.parse(dateString);
+                    parsedDate = readDateFormat.parse(dateString);
             }
         } catch (com.codename1.l10n.ParseException e) {
             parsedDate = null;

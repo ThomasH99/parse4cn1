@@ -22,9 +22,10 @@ import ca.weblite.codename1.json.JSONArray;
 import ca.weblite.codename1.json.JSONException;
 import ca.weblite.codename1.json.JSONObject;
 import com.codename1.io.Externalizable;
+import com.codename1.io.Log;
+import com.codename1.io.Storage;
 import com.parse4cn1.Parse.IPersistable;
 import com.parse4cn1.callback.GetCallback;
-import com.parse4cn1.callback.ParseCallback;
 import com.parse4cn1.command.ParseCommand;
 import com.parse4cn1.command.ParseDeleteCommand;
 import com.parse4cn1.command.ParseGetCommand;
@@ -56,8 +57,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import com.codename1.io.Util; //THJ
-import java.util.Calendar;
-import java.util.TimeZone;
+import com.codename1.testing.TestUtils;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Random;
+//import static java.util.UUID.randomUUID;
 
 /**
  * The ParseObject is a local representation of data that can be saved and
@@ -75,6 +79,8 @@ public class ParseObject implements IPersistable, Externalizable {
     private static final String KEY_ACL = "ACL"; //THJ
 
     private static final Logger LOGGER = Logger.getInstance();
+    public static final String GUID = "guid";
+    private static final String EDITED_DATE = "edited";
 
     private String objectId;
     private String className;
@@ -82,11 +88,18 @@ public class ParseObject implements IPersistable, Externalizable {
     boolean dirty = false;
 
     private Map<String, Object> data;
+    private Map<String, Object> oldData;
+    private Set<String> newDataFields;
     private Map<String, ParseOperation> operations;
     private List<String> dirtyKeys;
 
+//    private Map<String, Object> oldData = new HashMap<>(); //THJ: keep a copy of earlier data to enable cancelling edits
+//    private HashSet<String> newDataKeys = new HashSet(); //THJ: keep a copy of earlier data to enable cancelling edits
     private Date updatedAt;
     private Date createdAt;
+
+    private boolean saveIsPending; //THJ
+//    private Object mutex = new Object();
 
     @Override
     public int getVersion() {
@@ -99,24 +112,62 @@ public class ParseObject implements IPersistable, Externalizable {
         return "ParseObject";
     }
 
-    private static boolean doNotExternalizeObjectDataForReferencesParseObjects=false;
+    public void setSaveIsPending(boolean saveIsPending) { //THJ
+//        synchronized (mutex) {
+        this.saveIsPending = saveIsPending;
+//        }
+    }
+
+    public boolean isSaveIsPending() { //THJ
+        return this.saveIsPending;
+    }
+
+    public void waitUntilSaved() { //THJ
+//        synchronized (mutex) {
+        while (isSaveIsPending()) {
+//                Util.wait(mutex, 100);
+            TestUtils.waitFor(100);
+        }
+//        }
+    }
+
+    private static boolean dontExternalizeObjectDataForReferencesParseObjects;// = true;
 
     @Override
     public void externalize(DataOutputStream out) throws IOException {
-        Util.writeObject(objectId, out);
+//        if (objectId != null) {
+//            Util.writeObject(true, out);
+//            Util.writeObject(objectId, out);
+//        } else {
+//            Util.writeObject(false, out);
+//            Util.writeObject(getGuid(), out); //NOT necessary to save the Guid since it will be set in 'data' =>NOT TRUE if only a reference is saved
+//        }
+        Util.writeObject(getGuid(), out); //NOT necessary to save the Guid since it will be set in 'data' =>NOT TRUE if only a reference is saved
+        Util.writeObject(objectId, out); //writeObject automaticallly writes 'false' is objectId is null
         Util.writeObject(className, out);
         Util.writeObject(endPoint, out);
 
 //        Util.writeObject(dirty,out);
 //        if (this instanceof ExternalizeObjIdRefs)
-        if (doNotExternalizeObjectDataForReferencesParseObjects) { //first ParseObject encountered will be externalized (saved locally) others will only have their objectId etc saved
+//        if ( externalizeObjectDataForReferencesParseObjects||isDirty()) { //first ParseObject encountered will be externalized (saved locally) others will only have their objectId etc saved
+//        if (dontExternalizeObjectDataForReferencesParseObjects || !isDirty()) { //first ParseObject encountered will be externalized (saved locally) others will only have their objectId etc saved
+//externalizing all isDirty objects will also externalize e.g. temporary lists like Next/Today
+        if (dontExternalizeObjectDataForReferencesParseObjects) { //first ParseObject encountered will be externalized (saved locally) others will only have their objectId etc saved
             Util.writeObject(false, out);
+//            externalizeObjectDataForReferencesParseObjects = true; //for all further writes
+//            externalizeObjectDataForReferencesParseObjects = !isDirty(); //for all further writes
+//            externalizeObjectDataForReferencesParseObjects = false;
+//            Util.writeObject(getObjectId(), out);
         } else {
-            doNotExternalizeObjectDataForReferencesParseObjects = true; //for all further writes
+            dontExternalizeObjectDataForReferencesParseObjects = true; //for all further writes
             Util.writeObject(true, out);
             Util.writeObject(data, out); //externalize data for this object, but not for referenced ParseObjects
-            doNotExternalizeObjectDataForReferencesParseObjects = false;
-//            Util.writeObject(getObjectId(), out);
+            Util.writeObject(dirty, out); //externalize data for this object, but not for referenced ParseObjects
+            if (isDirty()) {
+                Util.writeObject(dirtyKeys, out); //externalize data for this object, but not for referenced ParseObjects
+                Util.writeObject(operations, out); //externalize data for this object, but not for referenced ParseObjects
+            }
+            dontExternalizeObjectDataForReferencesParseObjects = false; //for all further writes
         }
 //        Util.writeObject(operations,out);
 //        Util.writeObject(dirtyKeys,out);
@@ -127,6 +178,18 @@ public class ParseObject implements IPersistable, Externalizable {
 
     @Override
     public void internalize(int version, DataInputStream in) throws IOException {
+        if (false) {
+            if ((Boolean) Util.readObject(in)) {
+                objectId = (String) Util.readObject(in);
+            } else {
+//            put(GUID, (String) Util.readObject(in));
+                String guid = (String) Util.readObject(in);
+                put(GUID, guid);
+            }
+        }
+//        setGuid((String) Util.readObject(in)); //sets dirty incorrectly
+        data.put(GUID, Util.readObject(in)); //avoid making object dirty which will prevent fetching the object from parse
+
         objectId = (String) Util.readObject(in);
         className = (String) Util.readObject(in);
         endPoint = (String) Util.readObject(in);
@@ -135,9 +198,13 @@ public class ParseObject implements IPersistable, Externalizable {
         boolean parseObjectDataExternalized = (Boolean) Util.readObject(in);
         if (parseObjectDataExternalized) {
             data = (Map<String, Object>) Util.readObject(in);
+//            if ((Boolean) Util.readObject(in)) {
+            dirty = (Boolean) Util.readObject(in);
+            if (dirty) {
+                dirtyKeys = (List<String>) Util.readObject(in);
+                operations = (Map<String, ParseOperation>) Util.readObject(in);
+            }
         }
-//        operations = (Map<String, ParseOperation> ) Util.readObject(in);
-//        dirtyKeys  = (List<String> ) Util.readObject(in);
 
         updatedAt = (Date) Util.readObject(in);
         createdAt = (Date) Util.readObject(in);
@@ -155,8 +222,11 @@ public class ParseObject implements IPersistable, Externalizable {
         this.data = new Hashtable<String, Object>();
         this.operations = new Hashtable<String, ParseOperation>();
         this.dirtyKeys = new ArrayList<String>();
+//        initGuid(); //optimization: don't create guid for ParseObjects created to read in objects from storage?!
         setDefaultValues(); //THJ - set default ACL
         setDirty(false); //THJ - hack to avoid that setting the default ACL values above prevent fetchIfNeeded to work (since it tests that an object is not dirty before fetching)
+        dirtyKeys.remove(GUID); //THJ - hack to avoid that setDefaultValues 
+        dirtyKeys.remove(KEY_ACL);
         setEndPoint(toEndPoint(className));
     }
 
@@ -195,12 +265,147 @@ public class ParseObject implements IPersistable, Externalizable {
     }
 
     /**
+     * source from here:
+     * http://developer.classpath.org/doc/java/lang/Integer-source.html *
+     * Converts the <code>int</code> to a <code>String</code> using the
+     * specified radix (base). If the radix exceeds
+     * <code>Character.MIN_RADIX</code> or <code>Character.MAX_RADIX</code>, 10
+     * is used instead. If the result is negative, the leading character is '-'
+     * ('\\u002D'). The remaining characters come from
+     * <code>Character.forDigit(digit, radix)</code> ('0'-'9','a'-'z').
+     *
+     * @param num the <code>int</code> to convert to <code>String</code>
+     * @param radix the radix (base) to use in the conversion
+     *
+     *
+     * @return the <code>String</code> representation of the argument 139:
+     */
+    public static String longToBaseN(long num, int radix, int length) {
+        final char[] digits = new char[]{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+            //            'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'};
+            'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'};
+//        if (radix < Character.MIN_RADIX || radix > Character.MAX_RADIX) {
+        if (radix < 2 || radix > digits.length) {
+            radix = 10;
+        }
+        // For negative numbers, print out the absolute value w/ a leading '-'.
+        // Use an array large enough for a binary number.
+        char[] buffer = new char[33];
+        int i = 33;
+        boolean isNeg = false;
+        if (num < 0) {
+            isNeg = true;
+            num = -num;
+
+            // When the value is MIN_VALUE, it overflows when made positive
+            if (num < 0) {
+                buffer[--i] = digits[(int) (-(num + radix) % radix)];
+                num = -(num / radix);
+            }
+        }
+        do {
+            buffer[--i] = digits[(int) (num % radix)];
+            num /= radix;
+            length--;
+        } while (num > 0 && length > 0);
+        if (false && isNeg) {
+            buffer[--i] = '-';
+        }
+        // Package constructor avoids an array copy.
+//      return new String(buffer, i, 33 - i, true);
+        return new String(buffer, i, 33 - i);
+    }
+
+    private final static Random random = new Random(System.currentTimeMillis());
+
+    private String initGuid() {
+//        put(GUID, new Random().toString());
+//        put(GUID, getUUID());
+//        put(GUID, Integer.toHexString(new Random().nextInt()));
+//        setGuid(Integer.toHexString(new Random().nextInt()));
+//        String guid = longToBaseN(new Random(System.currentTimeMillis()).nextLong(), 36, 8);
+//        String guid = longToBaseN(new Random(System.currentTimeMillis()).nextLong(), 36, 8); //DOESN'T WORK!! Probably because Random is recreated within same time internal (milliseconds are the same)
+        String guid = longToBaseN(random.nextLong(), 36, 8);
+        setGuid(guid);
+        return guid;
+    }
+
+    /**
+     * Return the guid. The guid is set upon object creation (contrary to
+     * ObjectId which is set by the Parse server when the object is first
+     * saved).
+     *
+     * @return This Parse object's guid.
+     */
+    public String getGuid() {
+        String guid = getString(GUID);
+        if (guid == null) {
+//            guid=randomUUID().toString();
+//            guid = new Random().toString();//.randomUUID().toString();
+//            guid = getUUID();//.randomUUID().toString();
+////            setGuid(guid);
+////            setGuid(guid);
+//            put(GUID, guid);
+//            initGuid();
+//            guid = getString(GUID);
+//            initGuid();
+//            guid = Long.toHexString(new Random().nextInt()); //create guid first time it is needed
+//            guid = Integer.toHexString(new Random().nextInt()); //create guid first time it is needed
+//            setGuid(guid);
+            return initGuid();
+        }
+        return guid;
+    }
+
+    public void setGuid(String guid) {
+//        if (guid == null || guid.length()==0) {
+//            remove(GUID);
+//        } else {
+//            put(GUID, guid);
+//        }
+        data.put(GUID, guid); //avoid making object dirty which will prevent fetching the object from parse
+        operations.put(GUID, new SetFieldOperation(guid));
+        dirtyKeys.add(GUID);
+//        setDirty(true);
+    }
+
+    /**
+     * Accessor to the object id. An object id is assigned as soon as an object
+     * is saved to the server. The combination of a className and an objectId
+     * uniquely identifies an object in your application.
+     *
+     * @return This Parse object's Id.
+     */
+    public boolean isNotCreated() {
+        return getObjectIdP() == null;
+    }
+
+    public boolean isSaved() {
+        return getObjectIdP() != null;
+    }
+
+    /**
      * @return The last time this object was updated on the server.
      */
     public Date getUpdatedAt() {
         return this.updatedAt;
     }
 
+    /**
+     * Set the time this object was explicitly edited by the user (contrary to
+     * 'automatic' updates via eg inheritance).
+     */
+//    public void setEditedAt(Date editedDate) {
+//        put(EDITED_DATE, editedDate);
+//    }
+    /**
+     * @return The last time this object was edited by the user (contrary to
+     * 'automatic' updates via eg inheritance.
+     */
+//    public Date getEditedAt() {
+//        Date editedDate = getDate(EDITED_DATE);
+//        return editedDate == null ? new Date(0) : editedDate;
+//    }
     /**
      * @return The first time this object was saved on the server.
      */
@@ -657,13 +862,14 @@ public class ParseObject implements IPersistable, Externalizable {
 //            return;
 //        }
         //THJ - lines below an optimization to avoid saving Strings to Parse server when the string value has not changed
-        if (value instanceof String) {
+        if (false && value instanceof String) {
             Object oldValue = get(key);
             if (oldValue != null && oldValue instanceof String && ((String) value).equals((oldValue))) {
                 return;
             }
         }
         //THJ: more general vay to avoid saving objects where value have not actually changed //NOPE! Doesn't work since getList will return the original list=> when calling setList it will be same object and thus no differences!
+//<editor-fold defaultstate="collapsed" desc="comment">
 //        if (isDataAvailable(key)) {
 //            Object oldValue = get(key);
 ////            if (oldValue != null && value.equals((oldValue))) {
@@ -672,8 +878,8 @@ public class ParseObject implements IPersistable, Externalizable {
 //            }
 //        }
 
-        //THJ - lines below an optimization to avoid saving Lists to Parse server when the content (the objects and their sequence) has not changed
-        //THJ: this optimizaiton doesn't work since the same list instance is used, instead optimize by only calling put() the list if actually changed
+//THJ - lines below an optimization to avoid saving Lists to Parse server when the content (the objects and their sequence) has not changed
+//THJ: this optimizaiton doesn't work since the same list instance is used, instead optimize by only calling put() the list if actually changed
 //        if (value instanceof List) {
 //            Object oldValue = get(key);
 //            if (oldValue != null && oldValue instanceof List) {
@@ -694,6 +900,7 @@ public class ParseObject implements IPersistable, Externalizable {
 //                } //else: if different size, continue to performOperation
 //            }
 //        }
+//</editor-fold>
         performOperation(key, new SetFieldOperation(value));
     }
 
@@ -713,15 +920,39 @@ public class ParseObject implements IPersistable, Externalizable {
         this.dirty = dirty;
     }
 
+    public boolean isDirty(String key) { //THJ
+        return dirtyKeys.contains(key);
+    }
+
+    /**
+     * returns true if the object needs to be saved, either isDirty (normal
+     * case) or only ObjectId is null (case when e.g. read in from local
+     * storage)
+     *
+     * @return
+     */
+    public boolean needsSaving() {
+        if (!(getObjectIdP() != null || isDirty())) {
+            Log.p("parseObject should always be dirty when ObjectId==null, parseObject=" + this);//A=>B <=> !A||B check that no objId always means that isDirty
+        }
+        return isDirty() || getObjectIdP() == null;
+    }
+
     @Override
     public boolean isDataAvailable() {
 //        return (data != null) && (!data.isEmpty()); //THJ
-        return ((data != null) && (!data.isEmpty())) && !((data.size() == 1 && data.get(KEY_ACL) != null)); //THJ - hack to avoid that seeting default values prevent fetchIfNeeded to fetch data
+//        return ((data != null) && (!data.isEmpty())) && !((data.size() == 1 && data.get(KEY_ACL) != null)); //THJ - hack to avoid that seeting default values prevent fetchIfNeeded to fetch data
+        return ((data != null) && (!data.isEmpty())) && !((data.size() == 2 && data.get(KEY_ACL) != null && data.get(GUID) != null)); //THJ - hack to avoid that seeting default values prevent fetchIfNeeded to fetch data
     }
 
     @Override
     public void save() throws ParseException {
-
+//if(getACL()==null) try {                throw new Exception("ParseObject.save() with ACL==null!!!");            } catch (Exception ex) {                ex.printStackTrace();            }
+        if (data.get(KEY_ACL) == null) try {
+            throw new Exception("ParseObject.save() with ACL==null!!!");
+        } catch (Exception ex) {
+            ex.printStackTrace();
+        }
         if (!isDirty() && objectId != null) { //THJ: added "&& objectId!=null" otherwise a new created, but empty, object is not saved, which may be necessary to create relation to it from another object
             Logger.getInstance().warn("Ignoring request to save unchanged/empty"
                     + " object");
@@ -741,11 +972,34 @@ public class ParseObject implements IPersistable, Externalizable {
     }
 
     /**
+     * cancel all unsaved changes (added, changed, removed fields). Not sure
+     * this will work in cases where the underlying object is changed (in which
+     * case oldData and data will both point to save object and cancel won't
+     * work)s
+     */
+    public void cancelEditsXXX() {
+
+        if (!isDirty()) { //THJ: added "&& objectId!=null" otherwise a new created, but empty, object is not saved, which may be necessary to create relation to it from another object
+            Logger.getInstance().warn("Ignoring request to cancel edits on not dirty object");
+            return;
+        }
+
+        data.putAll(oldData); //put back old data
+        oldData.clear();
+        for (String key : newDataFields) {
+            data.remove(key);
+        }
+        newDataFields.clear();
+    }
+
+    /**
      * Removes a key from this object's data if it exists.
      *
      * @param key The key to be removed.
      */
     public void remove(String key) {
+        waitUntilSaved();
+//        synchronized (mutex) {
 
         if (has(key)) {
             if (objectId != null) {
@@ -786,6 +1040,8 @@ public class ParseObject implements IPersistable, Externalizable {
      * @param amount The amount to increment the key's value.
      */
     public void increment(String key, Object amount) {
+        waitUntilSaved();
+//        synchronized (mutex) {
         IncrementFieldOperation operation = new IncrementFieldOperation(amount);
         Object oldValue = data.get(key);
         Object newValue;
@@ -794,6 +1050,15 @@ public class ParseObject implements IPersistable, Externalizable {
         } catch (ParseException ex) {
             throw new IllegalArgumentException(ex.getMessage());
         }
+
+        if (false) {
+            if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
+                newDataFields.add(key);
+            } else if (oldData.get(key) == null) { //only store first (original) value, not subsequent dhanges
+                oldData.put(key, oldValue);
+            }
+        }
+
         data.put(key, newValue);
         operations.put(key, operation);
         dirtyKeys.add(key);
@@ -810,7 +1075,7 @@ public class ParseObject implements IPersistable, Externalizable {
         if (getObjectIdP() == null) {
             LOGGER.error("Attempting to delete an object without an objectId.");
             throw new ParseException(ParseException.MISSING_OBJECT_ID,
-                    "Attempting to delete an object without an objectId: "+this);
+                    "Attempting to delete an object without an objectId: " + this);
         }
 
         ParseCommand command = new ParseDeleteCommand(getEndPoint(), getObjectIdP());
@@ -841,8 +1106,8 @@ public class ParseObject implements IPersistable, Externalizable {
             }
         }
 
-        if (LOGGER.isDebugEnabled()) {
-            LOGGER.debug("parseData-> " + parseData);
+        if (false && LOGGER.isDebugEnabled()) { //not useful trace, duplicates
+            LOGGER.debug("parse4cn1: parseData-> " + parseData);
         }
 
         return parseData;
@@ -866,6 +1131,8 @@ public class ParseObject implements IPersistable, Externalizable {
      */
     protected void performSave(final ParseCommand command) throws ParseException {
 
+//        synchronized (mutex) {
+        saveIsPending = true;
         command.setMessageBody(getParseData());
         ParseResponse response = command.perform();
         if (!response.isFailed()) {
@@ -880,9 +1147,11 @@ public class ParseObject implements IPersistable, Externalizable {
                 setUpdatedAt(getCreatedAt());
             }
         } else {
+//            saveIsPending = false;
             LOGGER.error("Request failed.");
             throw response.getException();
         }
+        saveIsPending = false;
     }
 
     /**
@@ -893,6 +1162,8 @@ public class ParseObject implements IPersistable, Externalizable {
      * @param operation The ParseOperation to be performed.
      */
     void performOperation(String key, ParseOperation operation) {
+        waitUntilSaved();
+//        synchronized (mutex) {
 
         Object oldValue = null;
         if (has(key)) {
@@ -910,8 +1181,26 @@ public class ParseObject implements IPersistable, Externalizable {
 
         if (newValue != null) {
             data.put(key, newValue);
+
+            if (false) {
+                if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
+                    newDataFields.add(key);
+                } else if (oldData.get(key) == null) { //only store if an existing value and only first time the orginal data is changed
+                    oldData.put(key, oldValue);
+                }
+            }
         } else {
             data.remove(key);
+
+            if (false) {
+                if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
+                    if (newDataFields.contains(key)) { //only store if an existing value and only first time the orginal data is changed
+                        newDataFields.remove(key);
+                    } else if (oldData.get(key) == null) { //only store if an existing value and only first time the orginal data is changed
+                        oldData.put(key, oldValue);
+                    }
+                }
+            }
         }
         operations.put(key, operation);
         dirtyKeys.add(key);
@@ -993,6 +1282,38 @@ public class ParseObject implements IPersistable, Externalizable {
     }
 
     /**
+     * force a fetch, for example to cancel any changes
+     *
+     * @param <T>
+     * @return
+     * @throws ParseException
+     */
+    public <T extends ParseObject> T fetch() throws ParseException {
+        //TODO when called on a just created Item, fetches all Items in Parse 
+        if (objectId != null) {
+//            return fetch(getEndPoint(), getObjectId()); //THJ - error returns a new ParseObject instead of updating the existing one
+//            T temp = fetch(getClassName(), getObjectId()); //THJ - only call with classNane since featch adds path
+            //THJ - below lines copied from fetch()
+            ParseGetCommand command
+                    = new ParseGetCommand(toEndPoint(className), objectId);
+            ParseResponse response = command.perform();
+            if (!response.isFailed()) {
+                JSONObject jsonResponse = response.getJsonObject();
+                if (jsonResponse == null) {
+                    throw response.getException();
+                }
+
+                setData(jsonResponse);
+                setEndPoint(toEndPoint(className));
+
+            } else {
+                throw response.getException();
+            }
+        } //THJ
+        return (T) this;
+    }
+
+    /**
      * Same as {@link #fetchIfNeeded()} with the option to get notified when the
      * fetch is completed.
      *
@@ -1022,6 +1343,8 @@ public class ParseObject implements IPersistable, Externalizable {
      * @param jsonObject The JSON object containing the data to be set.
      */
     public void setData(JSONObject jsonObject) {
+//        waitUntilSaved(); //NO wait here since used to update data after saving to Parse
+//        synchronized (mutex) {
 
         Iterator<?> it = jsonObject.keys();
         while (it.hasNext()) {
@@ -1045,6 +1368,9 @@ public class ParseObject implements IPersistable, Externalizable {
      * {@link ParseObject#create(java.lang.String)}).
      */
     protected void reset() {
+        if (false) {
+            waitUntilSaved(); //NB. Can't disable reset since called after deletion
+        }//        synchronized (mutex) {
         updatedAt = null;
         createdAt = null;
         objectId = null;
@@ -1117,7 +1443,7 @@ public class ParseObject implements IPersistable, Externalizable {
             return null;
         }
         if (!(acl instanceof ParseACL)) {
-            throw new RuntimeException("only ACLs can be stored in the ACL key");
+            throw new RuntimeException("only ACLs can be stored in the ACL key = " + acl);
         }
         if (mayCopy && ((ParseACL) acl).isShared()) {
             ParseACL copy = ((ParseACL) acl).copy();
@@ -1144,6 +1470,7 @@ public class ParseObject implements IPersistable, Externalizable {
         if (needsDefaultACL() && ParseACL.getDefaultACL() != null) {
             this.setACL(ParseACL.getDefaultACL());
         }
+        initGuid();
     }
 
     /**

@@ -16,23 +16,32 @@
  * Original implementation adapted from Thiago Locatelli's Parse4J project
  * (see https://github.com/thiagolocatelli/parse4j)
  */
-
 package com.parse4cn1.operation;
 
+import com.codename1.io.Externalizable;
+import com.codename1.io.Util;
 import com.parse4cn1.ParseException;
 import com.parse4cn1.ParseObject;
 import com.parse4cn1.encode.IParseObjectEncodingStrategy;
 import com.parse4cn1.encode.ParseEncoder;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 
 /**
- * This class defines an operation to set the value of a field (key) of a ParseObject.
+ * This class defines an operation to set the value of a field (key) of a
+ * ParseObject.
  */
-public class SetFieldOperation implements ParseOperation {
+public class SetFieldOperation implements ParseOperation, Externalizable {
 
     private Object value;
 
     public SetFieldOperation(Object value) {
         this.value = value;
+    }
+
+    public SetFieldOperation() {
+
     }
 
     @Override
@@ -43,5 +52,25 @@ public class SetFieldOperation implements ParseOperation {
     @Override
     public Object encode(IParseObjectEncodingStrategy objectEncoder) throws ParseException {
         return ParseEncoder.encode(value, objectEncoder);
+    }
+
+    @Override
+    public void externalize(DataOutputStream out) throws IOException {
+        Util.writeObject(value, out);
+    }
+
+    @Override
+    public void internalize(int version, DataInputStream in) throws IOException {
+        value = Util.readObject(in);
+    }
+
+    @Override
+    public int getVersion() {
+        return 0;
+    }
+
+    @Override
+    public String getObjectId() {
+        return "SetFieldOperation";
     }
 }

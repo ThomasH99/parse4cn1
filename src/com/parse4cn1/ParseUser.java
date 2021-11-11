@@ -16,7 +16,6 @@
  * Original implementation adapted from Thiago Locatelli's Parse4J project
  * (see https://github.com/thiagolocatelli/parse4j)
  */
-
 package com.parse4cn1;
 
 import ca.weblite.codename1.json.JSONException;
@@ -29,7 +28,7 @@ import com.parse4cn1.command.ParseResponse;
 import com.parse4cn1.util.Logger;
 
 /**
- * The ParseUser is a local representation of user data that can be saved and 
+ * The ParseUser is a local representation of user data that can be saved and
  * retrieved from the Parse cloud.
  */
 public class ParseUser extends ParseObject {
@@ -47,11 +46,11 @@ public class ParseUser extends ParseObject {
     private String sessionToken;
 
     private static ParseUser current;
-    
+
     public static ParseUser getCurrent() {
         return current;
     }
-    
+
     protected ParseUser() {
         super(ParseConstants.CLASS_NAME_USER);
     }
@@ -73,19 +72,20 @@ public class ParseUser extends ParseObject {
             throw new ParseException(ParseException.SESSION_MISSING,
                     "Cannot delete a ParseUser that is not authenticated.");
         }
-        
+
         ParseCommand command = new ParseDeleteCommand(getEndPoint(), getObjectIdP());
         command.addHeader(ParseConstants.HEADER_SESSION_TOKEN, getSessionToken());
         ParseResponse response = command.perform();
         if (response.isFailed()) {
             throw response.getException();
         }
-        
+
         reset();
     }
 
     /**
      * Sets the username. Usernames cannot be null or blank.
+     *
      * @param username The username to be set.
      */
     public void setUsername(String username) {
@@ -101,7 +101,8 @@ public class ParseUser extends ParseObject {
 
     public void setPassword(String password) {
         this.password = password;
-        dirty = true;
+//        dirty = true;
+        setDirty(true); //THJ
     }
 
     public void setEmail(String email) {
@@ -113,9 +114,9 @@ public class ParseUser extends ParseObject {
     }
 
     /**
-     * Retrieves the session token associated with this user. Only logged in 
+     * Retrieves the session token associated with this user. Only logged in
      * users have a valid session.
-     * 
+     *
      * @return The session token associated with this user.
      */
     public String getSessionToken() {
@@ -128,20 +129,20 @@ public class ParseUser extends ParseObject {
         user.setPassword(password);
         return user;
     }
-    
+
     /**
      * Retrieves the user associated with {@code sessionToken}.
-     * 
+     *
      * @param sessionToken A session token associated with a ParseUser.
      * @return The ParseUsser associated with {@code sessionToken}.
      * @throws ParseException if anything goes wrong.
      */
     public static ParseUser fetchBySession(final String sessionToken) throws ParseException {
         ParseUser user = null;
-        ParseCommand command = 
-            new ParseGetCommand(ParseConstants.ENDPOINT_USERS, OBJECT_ID_CURRENT);
+        ParseCommand command
+                = new ParseGetCommand(ParseConstants.ENDPOINT_USERS, OBJECT_ID_CURRENT);
         command.addHeader(ParseConstants.HEADER_SESSION_TOKEN, sessionToken);
-    
+
         ParseResponse response = command.perform();
         if (!response.isFailed()) {
             JSONObject jsonResponse = response.getJsonObject();
@@ -149,7 +150,7 @@ public class ParseUser extends ParseObject {
                 LOGGER.error("Empty response.");
                 throw response.getException();
             }
-            
+
             user = new ParseUser();
             user.setData(jsonResponse);
         } else {
@@ -161,11 +162,12 @@ public class ParseUser extends ParseObject {
     }
 
     /**
-     * Requests a password reset email to be sent to the specified email address 
-     * associated with the user account. This email allows the user to securely 
+     * Requests a password reset email to be sent to the specified email address
+     * associated with the user account. This email allows the user to securely
      * reset their password on the Parse site.
-     * 
-     * @param email The email address associated with the user that forgot their password.
+     *
+     * @param email The email address associated with the user that forgot their
+     * password.
      * @throws ParseException if anything goes wrong.
      */
     public static void requestPasswordReset(String email) throws ParseException {
@@ -187,28 +189,29 @@ public class ParseUser extends ParseObject {
                 throw response.getException();
             }
         } catch (JSONException ex) {
-            throw new ParseException(ParseException.INVALID_JSON, 
+            throw new ParseException(ParseException.INVALID_JSON,
                     "An error occurred while trying to initiate a password reset.", ex);
         }
     }
 
     /**
-     * Checks whether the ParseUser has been authenticated on this device. 
-     * This will be true if the ParseUser was obtained via a logIn or signUp method. 
-     * Only an authenticated ParseUser can be saved (with altered attributes) and deleted.
-     * 
+     * Checks whether the ParseUser has been authenticated on this device. This
+     * will be true if the ParseUser was obtained via a logIn or signUp method.
+     * Only an authenticated ParseUser can be saved (with altered attributes)
+     * and deleted.
+     *
      * @return {@code true} if this user is authenticated.
      */
     public boolean isAuthenticated() {
         return (getSessionToken() != null && getObjectIdP() != null);
     }
-    
+
     /**
-     * Signs up a new user. You should call this instead of {@link ParseObject#save()} 
-     * for new ParseUsers.
+     * Signs up a new user. You should call this instead of
+     * {@link ParseObject#save()} for new ParseUsers.
      * <p>
      * A username and password must be set before calling signUp.
-     * 
+     *
      * @throws ParseException if anything goes wrong
      */
     public void signUp() throws ParseException {
@@ -264,9 +267,9 @@ public class ParseUser extends ParseObject {
     }
 
     /**
-     * Logs the current user in. If successful, a session is created for this 
+     * Logs the current user in. If successful, a session is created for this
      * user which can be retrieved via {@link #getSessionToken()}.
-     * 
+     *
      * @throws ParseException if anything goes wrong.
      */
     public void login() throws ParseException {
@@ -300,9 +303,9 @@ public class ParseUser extends ParseObject {
     }
 
     /**
-     * Logs this user out if they were previously logged in, for example, 
-     * via a {@link #signUp()} or {@link #login()} call.
-     * 
+     * Logs this user out if they were previously logged in, for example, via a
+     * {@link #signUp()} or {@link #login()} call.
+     *
      * @throws ParseException if anything goes wrong.
      */
     public void logout() throws ParseException {
@@ -337,7 +340,8 @@ public class ParseUser extends ParseObject {
                     "Cannot save a ParseUser that is not yet signed up.");
         }
 
-        if ((!isAuthenticated()) && dirty && getObjectIdP() != null) {
+//        if ((!isAuthenticated()) && dirty && getObjectIdP() != null) {
+        if ((!isAuthenticated()) && isDirty() && getObjectIdP() != null) { //THJ
             LOGGER.error("Cannot save a ParseUser that is not authenticated.");
             throw new ParseException(ParseException.SESSION_MISSING,
                     "Cannot save a ParseUser that is not authenticated.");
@@ -349,7 +353,7 @@ public class ParseUser extends ParseObject {
         command.addHeader(ParseConstants.HEADER_SESSION_TOKEN, getSessionToken());
         super.performSave(command);
     }
-    
+
 //    protected void setSessionToken(String sessionToken) { //THJ
     public void setSessionToken(String sessionToken) {
         this.sessionToken = sessionToken;

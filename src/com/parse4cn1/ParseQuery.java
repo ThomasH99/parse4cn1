@@ -47,7 +47,9 @@ public class ParseQuery<T extends ParseObject> {
     private String className;
     private QueryConstraints where;
     private ArrayList<String> include;
+//    private ArrayList<String> exclude;
     private ArrayList<String> selectedKeys;
+    private ArrayList<String> excludedKeys;
     private int limit;
     private int skip;
     private String order;
@@ -729,6 +731,19 @@ public class ParseQuery<T extends ParseObject> {
         this.selectedKeys.addAll(keys);
         return this;
     }
+    /**
+     * Exclude specific fields from the returned query
+     * @param keys
+     * @return 
+     */
+    
+    public ParseQuery<T> excludeKeys(Collection<String> keys) { //THJ
+        if (this.excludedKeys == null) {
+            this.excludedKeys = new ArrayList<String>();
+        }
+        this.excludedKeys.addAll(keys);
+        return this;
+    }
 
     /**
      * Constructs a ParseObject whose id is already known by fetching data from
@@ -808,6 +823,10 @@ public class ParseQuery<T extends ParseObject> {
 
             if (this.selectedKeys != null) {
                 params.put("keys", Parse.join(this.selectedKeys, ","));
+            }
+            
+            if (this.excludedKeys != null) { //THJ
+                params.put("excludeKeys", Parse.join(this.excludedKeys, ","));
             }
 
         } catch (JSONException e) {
