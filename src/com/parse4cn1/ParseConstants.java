@@ -40,7 +40,9 @@ public class ParseConstants {
     public static final String FIELD_CREATED_AT = "createdAt";
     public static final String FIELD_UPDATED_AT = "updatedAt";
     public static final String FIELD_SESSION_TOKEN = "sessionToken";
+    public static final String FIELD_SESSION_EXPIRES_AT = "expiresAt";
     public static final String FIELD_CLASSNAME = "className";
+    public static final String FIELD_ACL = "ACL";
     
     public static final String CLASS_NAME_USER = "_User";
     public static final String CLASS_NAME_ROLE = "_Role";

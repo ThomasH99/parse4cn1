@@ -238,13 +238,13 @@ public class ParseBatch {
             case UPDATE:
                 if (object.getObjectIdP() == null) {
                     throw new ParseException(ParseException.OPERATION_FORBIDDEN,
-                            "Cannot update or delete an object without an objectId.");
+                            "Cannot update or delete an object without an objectId. Object="+object);
                 }
                 break;
             case CREATE:
                 if (object.getObjectIdP() != null) {
                     throw new ParseException(ParseException.OPERATION_FORBIDDEN,
-                            "Cannot create an object already having an objectId.");
+                            "Cannot create an object already having an objectId. Object="+object);
                 }
                 break;
             default:

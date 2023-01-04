@@ -21,6 +21,7 @@ package com.parse4cn1;
     return INSTANCE;
   }
 
+//<editor-fold defaultstate="collapsed" desc="comment">
 //  /* package */ static final String FILENAME_CURRENT_USER = "currentUser";
 //  /* package */ static final String PIN_CURRENT_USER = "_currentUser";
 //  /* package */ static final String FILENAME_CURRENT_INSTALLATION = "currentInstallation";
@@ -49,6 +50,7 @@ package com.parse4cn1;
 //  private AtomicReference<ParsePushController> pushController = new AtomicReference<>();
 //  private AtomicReference<ParsePushChannelsController> pushChannelsController =
 //      new AtomicReference<>();
+//</editor-fold>
   
 //  private AtomicReference<ParseDefaultACLController> defaultACLController = new AtomicReference<>(); //THJ
   private ParseDefaultACLController defaultACLController = new ParseDefaultACLController(); //THJ - removed AtomicReference, not supported by CN1
@@ -60,6 +62,7 @@ package com.parse4cn1;
   }
 
   /* package for tests */ void reset() {
+//<editor-fold defaultstate="collapsed" desc="comment">
 //    objectController.set(null);
 //    userController.set(null);
 //    sessionController.set(null);
@@ -77,11 +80,13 @@ package com.parse4cn1;
 //    pushController.set(null);
 //    pushChannelsController.set(null);
 //    defaultACLController.set(null);
+//</editor-fold>
     defaultACLController = null; //THJ - remove AtomicReference set()
 
 //    localIdManager.set(null);
   }
 
+//<editor-fold defaultstate="collapsed" desc="comment">
 //  public ParseObjectController getObjectController() {
 //    if (objectController.get() == null) {
 //      // TODO(grantland): Do not rely on Parse global
@@ -312,6 +317,7 @@ package com.parse4cn1;
 //              authenticationController.get());
 //    }
 //  }
+//</editor-fold>
 
   public ParseDefaultACLController getDefaultACLController() {
     if (defaultACLController.get() == null) {
@@ -333,6 +339,7 @@ package com.parse4cn1;
     }
   }
 
+//<editor-fold defaultstate="collapsed" desc="comment">
 //  public LocalIdManager getLocalIdManager() {
 //    if (localIdManager.get() == null) {
 //      LocalIdManager manager = new LocalIdManager(Parse.getParseDir());
@@ -347,5 +354,6 @@ package com.parse4cn1;
 //          "Another localId manager was already registered: " + localIdManager.get());
 //    }
 //  }
+//</editor-fold>
 }
 

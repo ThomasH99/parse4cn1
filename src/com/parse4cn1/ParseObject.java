@@ -76,7 +76,7 @@ import java.util.Random;
  */
 public class ParseObject implements IPersistable, Externalizable {
 
-    private static final String KEY_ACL = "ACL"; //THJ
+    private static final String KEY_ACL = ParseConstants.FIELD_ACL; //"ACL"; //THJ
 
     private static final Logger LOGGER = Logger.getInstance();
     public static final String GUID = "guid";
@@ -91,7 +91,9 @@ public class ParseObject implements IPersistable, Externalizable {
     private Map<String, Object> oldData;
     private Set<String> newDataFields;
     private Map<String, ParseOperation> operations;
-    private List<String> dirtyKeys;
+//    private HashSet<String, ParseOperation> operations;
+//    private List<String> dirtyKeys;
+    private Set<String> dirtyKeys;
 
 //    private Map<String, Object> oldData = new HashMap<>(); //THJ: keep a copy of earlier data to enable cancelling edits
 //    private HashSet<String> newDataKeys = new HashSet(); //THJ: keep a copy of earlier data to enable cancelling edits
@@ -124,14 +126,21 @@ public class ParseObject implements IPersistable, Externalizable {
 
     public void waitUntilSaved() { //THJ
 //        synchronized (mutex) {
-        while (isSaveIsPending()) {
+        if (false) {
+            while (isSaveIsPending()) {
 //                Util.wait(mutex, 100);
-            TestUtils.waitFor(100);
+                TestUtils.waitFor(100);
+            }
         }
 //        }
     }
 
-    private static boolean dontExternalizeObjectDataForReferencesParseObjects;// = true;
+    private static boolean suspendExternalizingReferencedParseObjects;// = true;
+    private static boolean externalizeReferencedParseObjects;// = true;
+
+    public void setExternalizeReferencedParseObjects(boolean on) {
+        externalizeReferencedParseObjects = on;
+    }
 
     @Override
     public void externalize(DataOutputStream out) throws IOException {
@@ -152,14 +161,16 @@ public class ParseObject implements IPersistable, Externalizable {
 //        if ( externalizeObjectDataForReferencesParseObjects||isDirty()) { //first ParseObject encountered will be externalized (saved locally) others will only have their objectId etc saved
 //        if (dontExternalizeObjectDataForReferencesParseObjects || !isDirty()) { //first ParseObject encountered will be externalized (saved locally) others will only have their objectId etc saved
 //externalizing all isDirty objects will also externalize e.g. temporary lists like Next/Today
-        if (dontExternalizeObjectDataForReferencesParseObjects) { //first ParseObject encountered will be externalized (saved locally) others will only have their objectId etc saved
+        if (suspendExternalizingReferencedParseObjects && !externalizeReferencedParseObjects) { //first ParseObject encountered will be externalized (saved locally) others will only have their objectId etc saved
             Util.writeObject(false, out);
 //            externalizeObjectDataForReferencesParseObjects = true; //for all further writes
 //            externalizeObjectDataForReferencesParseObjects = !isDirty(); //for all further writes
 //            externalizeObjectDataForReferencesParseObjects = false;
 //            Util.writeObject(getObjectId(), out);
         } else {
-            dontExternalizeObjectDataForReferencesParseObjects = true; //for all further writes
+            if (!externalizeReferencedParseObjects) {
+                suspendExternalizingReferencedParseObjects = true; //for all further writes
+            }
             Util.writeObject(true, out);
             Util.writeObject(data, out); //externalize data for this object, but not for referenced ParseObjects
             Util.writeObject(dirty, out); //externalize data for this object, but not for referenced ParseObjects
@@ -167,7 +178,9 @@ public class ParseObject implements IPersistable, Externalizable {
                 Util.writeObject(dirtyKeys, out); //externalize data for this object, but not for referenced ParseObjects
                 Util.writeObject(operations, out); //externalize data for this object, but not for referenced ParseObjects
             }
-            dontExternalizeObjectDataForReferencesParseObjects = false; //for all further writes
+            if (!externalizeReferencedParseObjects) {
+                suspendExternalizingReferencedParseObjects = false; //for all further writes
+            }
         }
 //        Util.writeObject(operations,out);
 //        Util.writeObject(dirtyKeys,out);
@@ -201,8 +214,9 @@ public class ParseObject implements IPersistable, Externalizable {
 //            if ((Boolean) Util.readObject(in)) {
             dirty = (Boolean) Util.readObject(in);
             if (dirty) {
-                dirtyKeys = (List<String>) Util.readObject(in);
-                operations = (Map<String, ParseOperation>) Util.readObject(in);
+//                dirtyKeys = (List<String>) Util.readObject(in);
+                dirtyKeys = (HashSet<String>) Util.readObject(in);
+                operations = (HashMap<String, ParseOperation>) Util.readObject(in);
             }
         }
 
@@ -220,8 +234,10 @@ public class ParseObject implements IPersistable, Externalizable {
 
         this.className = className;
         this.data = new Hashtable<String, Object>();
-        this.operations = new Hashtable<String, ParseOperation>();
-        this.dirtyKeys = new ArrayList<String>();
+//        this.operations = new Hashtable<String, ParseOperation>();
+        this.operations = new HashMap<String, ParseOperation>();
+//        this.dirtyKeys = new ArrayList<String>();
+        this.dirtyKeys = new HashSet<String>();
 //        initGuid(); //optimization: don't create guid for ParseObjects created to read in objects from storage?!
         setDefaultValues(); //THJ - set default ACL
         setDirty(false); //THJ - hack to avoid that setting the default ACL values above prevent fetchIfNeeded to work (since it tests that an object is not dirty before fetching)
@@ -264,6 +280,22 @@ public class ParseObject implements IPersistable, Externalizable {
         return this.objectId;
     }
 
+    private final static Random random = new Random(System.currentTimeMillis()); //global variable
+    private final static List<String> previousGuids = new ArrayList();
+    private final static boolean TEST = true;
+
+    public static long getRandomLong() {
+        return random.nextLong();
+    }
+
+    public static String getNewGuid2() {
+        return longToBaseN(getRandomLong(), 38, 8);
+    }
+
+    public static String getNew() {
+        return longToBaseN(getRandomLong(), 38, 8);
+    }
+
     /**
      * source from here:
      * http://developer.classpath.org/doc/java/lang/Integer-source.html *
@@ -275,18 +307,30 @@ public class ParseObject implements IPersistable, Externalizable {
      * <code>Character.forDigit(digit, radix)</code> ('0'-'9','a'-'z').
      *
      * @param num the <code>int</code> to convert to <code>String</code>
-     * @param radix the radix (base) to use in the conversion
+     * @param radix the radix (base) to use in the conversion (-1 set to max)
      *
-     *
+     * THJ: total # values with 10 chars of 56: if generating one every
+     * millisecond, will take >26 mio years before
      * @return the <code>String</code> representation of the argument 139:
      */
+//    public static String longToBaseN2(long num, int radix, int length) {
+//        return "";
+//    }
+    public static String longToBaseN2(long num, int radix, int length) {
+        return "";
+    }
+
     public static String longToBaseN(long num, int radix, int length) {
         final char[] digits = new char[]{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-            //            'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'};
+            //            'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
             'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'};
 //        if (radix < Character.MIN_RADIX || radix > Character.MAX_RADIX) {
+        if (radix == -1) {
+            radix = digits.length - 1;
+        }
         if (radix < 2 || radix > digits.length) {
-            radix = 10;
+//            radix = 10;
+            radix = digits.length - 1;
         }
         // For negative numbers, print out the absolute value w/ a leading '-'.
         // Use an array large enough for a binary number.
@@ -316,8 +360,6 @@ public class ParseObject implements IPersistable, Externalizable {
         return new String(buffer, i, 33 - i);
     }
 
-    private final static Random random = new Random(System.currentTimeMillis());
-
     private String initGuid() {
 //        put(GUID, new Random().toString());
 //        put(GUID, getUUID());
@@ -325,7 +367,16 @@ public class ParseObject implements IPersistable, Externalizable {
 //        setGuid(Integer.toHexString(new Random().nextInt()));
 //        String guid = longToBaseN(new Random(System.currentTimeMillis()).nextLong(), 36, 8);
 //        String guid = longToBaseN(new Random(System.currentTimeMillis()).nextLong(), 36, 8); //DOESN'T WORK!! Probably because Random is recreated within same time internal (milliseconds are the same)
-        String guid = longToBaseN(random.nextLong(), 36, 8);
+//        String guid = longToBaseN(random.nextLong(), -1, 10);
+//        String guid = longToBaseN(random.nextLong(), 38, 8);
+        String guid = longToBaseN(getRandomLong(), 38, 8);
+        if (false && TEST) {
+            int idx = previousGuids.indexOf(guid);
+            if (idx != -1) {
+                Log.p("ERROR - generated already generated GUID, guid=" + guid + " index of previous= " + idx + " #guids=" + previousGuids.size());
+            }
+            previousGuids.add(guid);
+        }
         setGuid(guid);
         return guid;
     }
@@ -948,7 +999,7 @@ public class ParseObject implements IPersistable, Externalizable {
     @Override
     public void save() throws ParseException {
 //if(getACL()==null) try {                throw new Exception("ParseObject.save() with ACL==null!!!");            } catch (Exception ex) {                ex.printStackTrace();            }
-        if (data.get(KEY_ACL) == null) try {
+        if (!(this instanceof ParseUser) && data.get(KEY_ACL) == null) try {
             throw new Exception("ParseObject.save() with ACL==null!!!");
         } catch (Exception ex) {
             ex.printStackTrace();
@@ -1352,6 +1403,9 @@ public class ParseObject implements IPersistable, Externalizable {
             Object value = jsonObject.opt(key);
             if (Parse.isReservedKey(key)) {
                 setReservedKey(key, value);
+            } else if (ParseConstants.FIELD_ACL.equals(key)) {
+//                setACL((ParseACL) value);
+                setACL(ParseACL.createACLFromJSONObject((JSONObject) value));
             } else {
                 put(key, ParseDecoder.decode(value));
             }
@@ -1399,6 +1453,22 @@ public class ParseObject implements IPersistable, Externalizable {
             setCreatedAt(Parse.parseDate(value.toString()));
         } else if (ParseConstants.FIELD_UPDATED_AT.equals(key)) {
             setUpdatedAt(Parse.parseDate(value.toString()));
+        } else //code from Android SDK:
+        //        if (key.equals(KEY_ACL)) {
+        //            ParseACL acl = ParseACL.createACLFromJSONObject(json.getJSONObject(key), decoder);
+        //            builder.put(KEY_ACL, acl);
+        //            continue;
+        //        }
+        if (key.equals(KEY_ACL)) {
+            ParseACL acl;
+//            try {
+//                acl = ParseACL.createACLFromJSONObject(new JSONObject((String)value));
+            acl = ParseACL.createACLFromJSONObject((JSONObject) value);
+            data.put(KEY_ACL, acl);
+//            } catch (JSONException ex) {
+//                Log.e( ex);
+//            }
+//            continue;
         }
     }
 
@@ -1460,6 +1530,7 @@ public class ParseObject implements IPersistable, Externalizable {
      */
     public void setACL(ParseACL acl) {
         put(KEY_ACL, acl);
+//        data.put(KEY_ACL, acl); //since put() doesn't allow a reserved key!
     }
 
     /**

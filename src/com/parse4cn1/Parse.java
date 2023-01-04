@@ -301,6 +301,7 @@ public class Parse {
         return ParseConstants.FIELD_OBJECT_ID.equals(key)
                 || ParseConstants.FIELD_CREATED_AT.equals(key)
                 || ParseConstants.FIELD_UPDATED_AT.equals(key);
+//                || ParseConstants.FIELD_ACL.equals(key);
     }
 
     /**

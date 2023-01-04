@@ -195,7 +195,7 @@ public class ParseACL implements Externalizable {
     }
 //
 
-    /* package */ static ParseACL getDefaultACL() {
+    /* package */ public static ParseACL getDefaultACL() {
         return getDefaultACLController().get();
     }
     private boolean shared;
@@ -675,4 +675,41 @@ public class ParseACL implements Externalizable {
     /* package for tests */ Map<String, Permissions> getPermissionsById() {
         return permissionsById;
     }
+    
+            /* package */
+//        static Permissions createPermissionsFromJSONObject(JSONObject object) {
+//            boolean read = object.optBoolean(READ_PERMISSION, false);
+//            boolean write = object.optBoolean(WRITE_PERMISSION, false);
+//            return new Permissions(read, write);
+//        }
+
+            // A helper for creating a ParseACL from the wire.
+    // We iterate over it rather than just copying to permissionsById so that we
+    // can ensure it's the right format.
+    /* package */
+//    static ParseACL createACLFromJSONObject(JSONObject object, ParseDecoder decoder) {
+    static ParseACL createACLFromJSONObject(JSONObject object) {
+        ParseACL acl = new ParseACL();
+
+        for (String key : ParseJSONUtils.keys(object)) {
+//            if (key.equals(UNRESOLVED_USER_JSON_KEY)) {
+//                JSONObject unresolvedUser;
+//                try {
+//                    unresolvedUser = object.getJSONObject(key);
+//                } catch (JSONException e) {
+//                    throw new RuntimeException(e);
+//                }
+//                acl.unresolvedUser = (ParseUser) decoder.decode(unresolvedUser);
+//            } else {
+                try {
+                    Permissions permissions = Permissions.createPermissionsFromJSONObject(object.getJSONObject(key));
+                    acl.permissionsById.put(key, permissions);
+                } catch (JSONException e) {
+                    throw new RuntimeException("could not decode ACL: " + e.getMessage());
+                }
+//            }
+        }
+        return acl;
+    }
+
 }

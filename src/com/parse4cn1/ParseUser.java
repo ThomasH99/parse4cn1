@@ -20,12 +20,17 @@ package com.parse4cn1;
 
 import ca.weblite.codename1.json.JSONException;
 import ca.weblite.codename1.json.JSONObject;
+import com.codename1.io.Util;
 import com.parse4cn1.command.ParseCommand;
 import com.parse4cn1.command.ParseDeleteCommand;
 import com.parse4cn1.command.ParseGetCommand;
 import com.parse4cn1.command.ParsePostCommand;
 import com.parse4cn1.command.ParseResponse;
 import com.parse4cn1.util.Logger;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.util.Date;
 
 /**
  * The ParseUser is a local representation of user data that can be saved and
@@ -44,6 +49,7 @@ public class ParseUser extends ParseObject {
 
     private String password;
     private String sessionToken;
+    private Date sessionExpiresAt;
 
     private static ParseUser current;
 
@@ -51,7 +57,8 @@ public class ParseUser extends ParseObject {
         return current;
     }
 
-    protected ParseUser() {
+//    protected ParseUser() {
+    public ParseUser() {
         super(ParseConstants.CLASS_NAME_USER);
     }
 
@@ -79,7 +86,7 @@ public class ParseUser extends ParseObject {
         if (response.isFailed()) {
             throw response.getException();
         }
-
+        current = null; //THJ: need to reset currentUser in case the app creates a new account after deleting the previous
         reset();
     }
 
@@ -159,6 +166,10 @@ public class ParseUser extends ParseObject {
         }
         current = user;
         return user;
+    }
+
+    public static void setUser(ParseUser user) { //THJ: set user to a locally stored user
+        current = user;
     }
 
     /**
@@ -249,6 +260,9 @@ public class ParseUser extends ParseObject {
 
                 setObjectId(jsonResponse.getString(ParseConstants.FIELD_OBJECT_ID));
                 setSessionToken(jsonResponse.getString(ParseConstants.FIELD_SESSION_TOKEN));
+                if (false) {
+                    setSessionExpiresAt(Parse.parseDate(jsonResponse.getString(ParseConstants.FIELD_SESSION_EXPIRES_AT))); //THJ
+                }
                 String createdAt = jsonResponse.getString(ParseConstants.FIELD_CREATED_AT);
                 setCreatedAt(Parse.parseDate(createdAt));
                 setUpdatedAt(Parse.parseDate(createdAt));
@@ -288,6 +302,9 @@ public class ParseUser extends ParseObject {
             try {
                 setSessionToken(jsonResponse.getString(ParseConstants.FIELD_SESSION_TOKEN));
                 jsonResponse.remove(ParseConstants.FIELD_SESSION_TOKEN);
+                if (false) {
+                    setSessionExpiresAt(Parse.parseDate(jsonResponse.getString(ParseConstants.FIELD_SESSION_EXPIRES_AT))); //THJ
+                }
                 setData(jsonResponse);
             } catch (JSONException e) {
                 LOGGER.error(ParseException.ERR_INVALID_RESPONSE + " Error: " + e);
@@ -318,6 +335,10 @@ public class ParseUser extends ParseObject {
                 throw response.getException();
             }
             setSessionToken(null);
+            if (false) {
+                setSessionExpiresAt(null);
+            }
+
             current = null;
         }
     }
@@ -358,5 +379,41 @@ public class ParseUser extends ParseObject {
     public void setSessionToken(String sessionToken) {
         this.sessionToken = sessionToken;
         current = this;
+    }
+
+    public void setSessionExpiresAt(Date expiresAt) {
+        this.sessionExpiresAt = expiresAt;
+    }
+
+    public Date getSessionExpiresAt() {
+        return this.sessionExpiresAt;
+    }
+
+    public static String CLASS_NAME = "ParseUser";
+
+    @Override
+//    abstract public String getObjectId();
+    public String getObjectId() {
+        return CLASS_NAME;
+    }
+
+    @Override
+    public void externalize(DataOutputStream out) throws IOException {
+        super.externalize(out);
+        Util.writeObject(getSessionToken(), out); //NOT necessary to save the Guid since it will be set in 'data' =>NOT TRUE if only a reference is saved
+//        Util.writeObject(getACL(), out); //a hack to ensure ACL is written/saved (since linked objects are not externalized by default for ParseObjects)
+        if (false) {
+            Util.writeObject(getSessionExpiresAt(), out);
+        }
+    }
+
+    @Override
+    public void internalize(int version, DataInputStream in) throws IOException {
+        super.internalize(version, in);
+        setSessionToken((String) Util.readObject(in));
+//        setACL((ParseACL)Util.readObject(in)); //a hack, see above in externalize
+        if (false) {
+            setSessionExpiresAt((Date) Util.readObject(in));
+        }
     }
 }

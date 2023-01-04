@@ -132,8 +132,9 @@ public abstract class ParseCommand {
 
         if (LOGGER.isDebugEnabled()) {
 //            LOGGER.debug("Parse " + request.getHttpMethod() + " Command took " + (commandReceived - commandStart) + " milliseconds\n");
-            LOGGER.debug("parse4cn1: " + request.getHttpMethod() + " (" + (commandReceived - commandStart) + " ms). Response: "
-//                    + (request.getResponseData() == null ? "<null>" : request.getResponseData().toString()));
+            LOGGER.debug("parse4cn1: " + (request.getHttpMethod() != null ? request.getHttpMethod() : "<no httpMethod??!>")
+                    + " (" + (commandReceived - commandStart) + " ms). Response: "
+                    //                    + (request.getResponseData() == null ? "<null>" : request.getResponseData().toString()));
                     + (request.getResponseData() == null ? "<null>" : new String(request.getResponseData())));
         }
 

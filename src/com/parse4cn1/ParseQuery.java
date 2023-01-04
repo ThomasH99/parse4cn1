@@ -897,7 +897,7 @@ public class ParseQuery<T extends ParseObject> {
                         e);
             }
         } else {
-            LOGGER.debug("Request failed.");
+//            LOGGER.debug("Request failed. hasConnectionFailed()="+response.hasConnectionFailed()+" hasError()="+response.hasError());
             throw response.getException();
         }
     }
