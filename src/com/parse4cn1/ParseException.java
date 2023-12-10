@@ -61,10 +61,12 @@ public class ParseException extends Exception {
     public static final int SESSION_MISSING = 206;
     public static final int MUST_CREATE_USER_THROUGH_SIGNUP = 207;
     public static final int ACCOUNT_ALREADY_LINKED = 208;
+    public static final int INVALID_SESSION_TOKEN = 209;    //THJ added: InvalidSessionToken	209	Error code indicating that the current session token is invalid.
     public static final int LINKED_ID_MISSING = 250;
     public static final int INVALID_LINKED_SESSION = 251;
     public static final int UNSUPPORTED_SERVICE = 252;
-    
+
+
     public static final String ERR_PROCESSING_RESPONSE = "An error occurred while processing response from server.";
     public static final String ERR_PREPARING_REQUEST = "An error occurred while preparing request to server.";
     public static final String ERR_INVALID_RESPONSE = "Invalid response from backend.";

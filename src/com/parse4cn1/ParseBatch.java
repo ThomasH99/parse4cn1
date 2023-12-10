@@ -20,10 +20,12 @@ import ca.weblite.codename1.json.JSONException;
 import ca.weblite.codename1.json.JSONObject;
 import com.codename1.io.Util;
 import com.codename1.util.StringUtil;
+import com.codename1.util.SuccessCallback;
 import com.parse4cn1.command.ParseCommand;
 import com.parse4cn1.command.ParsePostCommand;
 import com.parse4cn1.command.ParseResponse;
 import com.parse4cn1.util.Logger;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -72,13 +74,13 @@ public class ParseBatch {
      * @param opType The type of operation to be performed on {@code object}.
      * @return {@code this} to enable chaining.
      * @throws ParseException if the object does not meet the constraints for
-     * {@code opType}, for example, an objectId is required for
-     * {@link EBatchOpType#UPDATE} and {@link EBatchOpType#DELETE} but should
-     * not exist for {@link EBatchOpType#CREATE}. because it already has an
-     * objectId.
+     *                        {@code opType}, for example, an objectId is required for
+     *                        {@link EBatchOpType#UPDATE} and {@link EBatchOpType#DELETE} but should
+     *                        not exist for {@link EBatchOpType#CREATE}. because it already has an
+     *                        objectId.
      */
     public ParseBatch addObject(final ParseObject object,
-            final EBatchOpType opType) throws ParseException {
+                                final EBatchOpType opType) throws ParseException {
         return addObjects(Arrays.asList(object), opType);
     }
 
@@ -86,23 +88,23 @@ public class ParseBatch {
      * Adds multiple objects to the batch to be {@link #execute() executed}.
      *
      * @param objects The objects to be added to the batch.
-     * @param opType The type of operation to be performed on ALL
-     * {@code objects}.
+     * @param opType  The type of operation to be performed on ALL
+     *                {@code objects}.
      * @return {@code this} to enable chaining.
      * @throws ParseException if any of the objects does not meet the
-     * constraints for {@code opType}, for example, an objectId is required for
-     * {@link EBatchOpType#UPDATE} and {@link EBatchOpType#DELETE} but should
-     * not exist for {@link EBatchOpType#CREATE}. because it already has an
-     * objectId.
+     *                        constraints for {@code opType}, for example, an objectId is required for
+     *                        {@link EBatchOpType#UPDATE} and {@link EBatchOpType#DELETE} but should
+     *                        not exist for {@link EBatchOpType#CREATE}. because it already has an
+     *                        objectId.
      */
     public ParseBatch addObjects(final Collection<? extends ParseObject> objects,
-            final EBatchOpType opType) throws ParseException {
+                                 final EBatchOpType opType) throws ParseException {
 
-        final String urlPath =  StringUtil.replaceAll(Util.getURLPath(Parse.getApiEndpoint()), "/", ""); //THJ commented out to prevent compile errors while waiting to switch to new version of parse4cn1
+        final String urlPath = StringUtil.replaceAll(Util.getURLPath(Parse.getApiEndpoint()), "/", ""); //THJ commented out to prevent compile errors while waiting to switch to new version of parse4cn1
         final String pathPrefix = "/" + (!Parse.isEmpty(urlPath) ? urlPath + "/" : "");
 
         final String method = opTypeToHttpMethod(opType);
-        
+
         for (ParseObject object : objects) {
             validate(object, opType);
             final JSONObject objData = new JSONObject();
@@ -111,7 +113,7 @@ public class ParseBatch {
                 objData.put("path", pathPrefix + getObjectPath(object, opType)); //THJ commented out to prevent compile errors while waiting to switch to new version of parse4cn1
                 objData.put("body", object.getParseData());
             } catch (JSONException ex) {
-                throw new ParseException(ParseException.INVALID_JSON, 
+                throw new ParseException(ParseException.INVALID_JSON,
                         ParseException.ERR_PREPARING_REQUEST, ex);
             }
             data.put(objData);
@@ -121,29 +123,29 @@ public class ParseBatch {
     }
 
     /**
-     * Executes the batch operation. 
+     * Executes the batch operation.
      * <p>
-     * All ParseObjects in the batch for which the 
-     * requested operation was successful will also be updated with the response 
-     * received from the server.
+     * All ParseObjects in the batch for which the requested operation was
+     * successful will also be updated with the response received from the
+     * server.
      *
      * @return {@code true} if the all the operations in the batch are
      * successfully executed. This is the same value returned by
      * {@link #isSucceeded()}.
      * @throws ParseException if executing the batch operation itself fails, for
-     * example due to batch size exceeding limit.
+     *                        example due to batch size exceeding limit.
      */
     public boolean execute() throws ParseException {
-        
+
         final ParseCommand command = new ParsePostCommand("batch");
         final JSONObject payload = new JSONObject();
         try {
             payload.put("requests", data);
         } catch (JSONException ex) {
-            throw new ParseException(ParseException.INVALID_JSON, 
+            throw new ParseException(ParseException.INVALID_JSON,
                     ParseException.ERR_PREPARING_REQUEST, ex);
         }
-        
+
         command.setMessageBody(payload);
         ParseResponse response = command.perform();
         if (!response.isFailed()) {
@@ -154,6 +156,60 @@ public class ParseBatch {
             throw response.getException();
         }
         return isSucceeded();
+    }
+
+    public void executeInBackground(SuccessCallback<ParseResponse> result, SuccessCallback<Throwable> onError) throws ParseException {
+
+        final ParseCommand command = new ParsePostCommand("batch");
+        final JSONObject payload = new JSONObject();
+        try {
+            payload.put("requests", data);
+        } catch (JSONException ex) {
+            throw new ParseException(ParseException.INVALID_JSON,
+                    ParseException.ERR_PREPARING_REQUEST, ex);
+        }
+
+        command.setMessageBody(payload);
+
+//        ParseResponse response = command.perform(result, onError);
+//         command.perform(result, onError);
+//callback processes both succesful and exception results:
+        SuccessCallback callback = response -> {
+            if (response instanceof ParseResponse) {
+                if (!((ParseResponse) response).isFailed()) {
+                    try {
+                        processParseResponse((ParseResponse) response);
+                        result.onSucess((ParseResponse) response);
+                    } catch (ParseException parseException) {
+                        succeeded = false;
+                        LOGGER.error("executeInBackground Request failed, exception= " + parseException + "; cause=" + parseException.getCause().getMessage() + "; stackTrace=" + parseException.getCause().getStackTrace());
+                        onError.onSucess(parseException);
+                    }
+                } else {
+                    succeeded = false;
+                    LOGGER.error("executeInBackground Request failed, response= " + response);
+                    onError.onSucess(((ParseResponse) response).getException());
+                }
+            } else {
+                succeeded = false;
+                LOGGER.error("Request failed.");
+                LOGGER.error("executeInBackground Request failed, response not ParseResponse= " + response);
+//            throw response.getException();
+                onError.onSucess((ParseException) response);
+            }
+        };
+
+        command.perform(callback, callback);
+//         command.perform(res->{result.onSucess(res);}, onError);
+//        
+//        if (!response.isFailed()) {
+//            processParseResponse(response);
+//        } else {
+//            succeeded = false;
+//            LOGGER.error("Request failed.");
+//            throw response.getException();
+//        }
+//        return isSucceeded();
     }
 
     /**
@@ -170,18 +226,19 @@ public class ParseBatch {
      * Retrieves the error returned per ParseObject by the Parse server when the
      * batch was executed.
      *
-     * @return A read-only map of all ParseObjects in the batch to result returned 
-     * by the server. A null value indicates that the operation was successful 
-     * for that key (ParseObject).
-     * @throws ParseException if this method is invoked before {@link #execute()}.
+     * @return A read-only map of all ParseObjects in the batch to result
+     * returned by the server. A null value indicates that the operation was
+     * successful for that key (ParseObject).
+     * @throws ParseException if this method is invoked before
+     *                        {@link #execute()}.
      */
     public Map<ParseObject, ParseException> getErrors() throws ParseException {
-        
+
         if (results == null) {
             throw new ParseException(ParseException.OTHER_CAUSE,
                     "The batch must first be executed");
         }
-        
+
         Map<ParseObject, ParseException> map = new HashMap<ParseObject, ParseException>();
         for (int i = 0; i < parseObjects.size(); ++i) {
             map.put(parseObjects.get(i), results.get(i));
@@ -190,8 +247,8 @@ public class ParseBatch {
     }
 
     private static String opTypeToHttpMethod(final EBatchOpType opType)
-        throws ParseException {
-        
+            throws ParseException {
+
         final String method;
         switch (opType) {
             case DELETE:
@@ -209,7 +266,7 @@ public class ParseBatch {
         }
         return method;
     }
-    
+
     private static String getObjectPath(final ParseObject object, final EBatchOpType opType) {
         String endpoint = object.getEndPoint();
         if (opType != EBatchOpType.CREATE) {
@@ -218,33 +275,35 @@ public class ParseBatch {
 
         return endpoint;
     }
-    
+
     private ParseBatch() {
         parseObjects = new ArrayList<ParseObject>();
         data = new JSONArray();
     }
 
     /**
-     * Checks if the provided object meets the constraints for the requested operation.
+     * Checks if the provided object meets the constraints for the requested
+     * operation.
+     *
      * @param object The object to be validated.
      * @param opType The kind of operation to be performed on {@code object}.
      * @throws ParseException if the validation fails.
      */
     private static void validate(final ParseObject object, final EBatchOpType opType)
             throws ParseException {
-        
+
         switch (opType) {
             case DELETE: // Deliberate fallthrough
             case UPDATE:
                 if (object.getObjectIdP() == null) {
                     throw new ParseException(ParseException.OPERATION_FORBIDDEN,
-                            "Cannot update or delete an object without an objectId. Object="+object);
+                            "Cannot update or delete an object without an objectId. Object=" + object);
                 }
                 break;
             case CREATE:
                 if (object.getObjectIdP() != null) {
                     throw new ParseException(ParseException.OPERATION_FORBIDDEN,
-                            "Cannot create an object already having an objectId. Object="+object);
+                            "Cannot create an object already having an objectId. Object=" + object);
                 }
                 break;
             default:
@@ -252,65 +311,68 @@ public class ParseBatch {
                         "Unknown/unsupported opType: " + opType);
         }
     }
-    
+
     /**
-     * Processes the response received from the server after executing the batch.
+     * Processes the response received from the server after executing the
+     * batch.
+     *
      * @param response The response to be processed.
      * @throws ParseException if anything goes wrong.
      */
     private void processParseResponse(final ParseResponse response) throws ParseException {
         succeeded = false;
         results = null;
-        
+
         JSONArray json;
         try {
             json = new JSONArray(new String(response.getResponseData()));
         } catch (JSONException ex) {
             throw new ParseException(
-                    "Response could not be converted to a JSONArray", ex); 
+                    "Response could not be converted to a JSONArray", ex);
         }
-        
+
         if (json.length() != parseObjects.size()) {
             throw new ParseException(ParseException.OTHER_CAUSE,
-                 ParseException.ERR_PROCESSING_RESPONSE, new IllegalStateException(
-                "Incorrect batch result count. Expected " + parseObjects.size()
-                + " results but found " + json.length()));
+                    ParseException.ERR_PROCESSING_RESPONSE, new IllegalStateException(
+                    "Incorrect batch result count. Expected " + parseObjects.size()
+                            + " results but found " + json.length()));
         }
-        
+
         results = new ArrayList<ParseException>();
         for (int i = 0; i < json.length(); ++i) {
             try {
                 JSONObject result = json.getJSONObject(i);
                 if (result.has("success")) {
-                    
+
                     results.add(null);
                     final ParseObject parseObject = parseObjects.get(i);
                     final JSONObject resultData = result.getJSONObject("success");
                     parseObject.setData(resultData);
-                    
+
                     if (parseObject.getUpdatedAt() == null) {
                         parseObject.setUpdatedAt(parseObject.getCreatedAt());
                     }
-                    
+
                     if (resultData.length() == 0) {
-                        parseObject.reset();;
+                        parseObject.reset();
+                        ;
                     }
-                    
+
                 } else if (result.has("error")) {
                     results.add(ParseResponse.getParseError(result.getJSONObject("error")));
                 } else {
-                  throw new ParseException(ParseException.INVALID_JSON, 
-                    "Result '" + result + "' at index " + i 
-                            + " neither has a success nor error field");  
+                    throw new ParseException(ParseException.INVALID_JSON,
+                            "Result '" + result + "' at index " + i
+                                    + " neither has a success nor error field");
                 }
             } catch (JSONException ex) {
-                throw new ParseException(ParseException.INVALID_JSON, 
+                throw new ParseException(ParseException.INVALID_JSON,
                         ParseException.ERR_PROCESSING_RESPONSE, ex);
             }
         }
-        
+
         succeeded = true;
-        for (ParseException ex: results) {
+        for (ParseException ex : results) {
             if (ex != null) {
                 succeeded = false;
                 break;

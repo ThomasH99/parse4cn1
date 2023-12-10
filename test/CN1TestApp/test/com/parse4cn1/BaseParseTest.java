@@ -86,13 +86,13 @@ public class BaseParseTest extends AbstractTest {
      */
     protected final void init() {
         Logger.getInstance().info("Initializing " + getClass().getCanonicalName());
-        Parse.initialize(TEST_APPLICATION_ID, TEST_CLIENT_KEY);
+        Parse.initialize(null,TEST_APPLICATION_ID, TEST_CLIENT_KEY);
     }
     /**
      * Resets the parse application ID and client key.
      */
     protected final void reset() {
-        Parse.initialize(null, null);
+        Parse.initialize(null,null, null);
     }
     
     protected void deleteAllUsers() {

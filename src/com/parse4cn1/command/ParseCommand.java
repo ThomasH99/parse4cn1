@@ -25,12 +25,16 @@ import com.codename1.io.NetworkEvent;
 import com.codename1.io.NetworkManager;
 import com.codename1.ui.events.ActionEvent;
 import com.codename1.ui.events.ActionListener;
+import com.codename1.util.AsyncResource;
+import com.codename1.util.AsyncResult;
+import com.codename1.util.SuccessCallback;
 import com.parse4cn1.Parse;
 import com.parse4cn1.ParseConstants;
 import com.parse4cn1.ParseException;
 import com.parse4cn1.ParseUser;
 import com.parse4cn1.callback.ProgressCallback;
 import com.parse4cn1.util.Logger;
+
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Iterator;
@@ -66,7 +70,6 @@ public abstract class ParseCommand {
      * Performs this ParseCommand by issuing a synchronous network request.
      *
      * @return The response received if the request was successful.
-     *
      * @throws ParseException if anything goes wrong.
      */
     public ParseResponse perform() throws ParseException {
@@ -141,10 +144,117 @@ public abstract class ParseCommand {
         return response;
     }
 
+    //    public ParseResponse perform(SuccessCallback<ParseResponse> result, SuccessCallback<Throwable> onError) throws ParseException {
+    public void perform(SuccessCallback<ParseResponse> result, SuccessCallback<Throwable> onError) throws ParseException {
+
+        if (false && LOGGER.isDebugEnabled()) {
+            LOGGER.debug("Data to be sent: " + data.toString());
+        }
+
+        long commandStart = System.currentTimeMillis();
+        final ParseResponse response = new ParseResponse();
+        final ConnectionRequest request = createConnectionRequest(response);
+        setUpRequest(request);
+
+        if (LOGGER.isDebugEnabled()) {
+//            LOGGER.debug("Data to be sent: " + data.toString());
+            LOGGER.debug("parse4cn1: [" + request.getHttpMethod() + " " + request.getUrl() + "] - " + data.toString());
+        }
+
+        if (progressCallback != null) {
+            NetworkManager.getInstance().addProgressListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent evt) {
+                    if (evt instanceof NetworkEvent) {
+                        final NetworkEvent networkEvent = (NetworkEvent) evt;
+                        if (request.equals(networkEvent.getConnectionRequest())) {
+                            int progressPercentage = networkEvent.getProgressPercentage();
+                            if (progressPercentage >= 0) {
+                                progressCallback.done(progressPercentage);
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        Iterator keys = headers.keys();
+        while (keys.hasNext()) {
+            final String key = (String) keys.next();
+
+            try {
+                request.addRequestHeader(key, (String) headers.get(key));
+            } catch (JSONException ex) {
+                Logger.getInstance().error("Error parsing header '" + key + "' + Error: " + ex);
+                throw new ParseException(ParseException.INVALID_JSON, ParseException.ERR_PREPARING_REQUEST, ex);
+            }
+        }
+
+        keys = data.keys();
+        while (keys.hasNext()) {
+            final String key = (String) keys.next();
+            if (!REQUEST_BODY_KEY.equals(key)) {
+                try {
+                    request.addArgument(key, data.get(key).toString());
+                } catch (JSONException ex) {
+                    Logger.getInstance().error("Error parsing key '" + key + "' in command data. Error: " + ex);
+                    throw new ParseException(ParseException.INVALID_JSON, ParseException.ERR_PREPARING_REQUEST, ex);
+                }
+            }
+        }
+
+        AsyncResource async = NetworkManager.getInstance().addToQueueAsync(request);
+//        response.extractResponseData(request);
+//        SuccessCallback s = null;
+//        s.onSucess(data);
+        async
+                .ready(request2 -> {
+                    response.extractResponseData((ConnectionRequest) request2);
+                    result.onSucess(response);
+                })
+                .except(exception -> onError.onSucess((Throwable) exception));
+//        async.ready(r->result.onSucess(response.extractResponseData(request)));
+//        async.addToQueueAsync(request);
+//             NetworkManager.getInstance()
+//                     .addToQueueAsync(request)   
+//                     .ready(r->result.onSuccess(response.extractResponseData(request)));
+//                .except(e -> onError.onSuccess(e));
+//        AsyncResource async = NetworkManager.getInstance().addToQueueAsync(request);
+////        async.ready(value -> {
+//        async.onResult((value1,value2) -> {
+//            response.extractResponseData(request);
+//            long commandReceived = System.currentTimeMillis();
+//            if(response.isFailed())
+//            successCallback.onSucess(request);
+//            else
+//            errorCallback.onSucess(request);
+//                   if (LOGGER.isDebugEnabled()) {
+////            LOGGER.debug("Parse " + request.getHttpMethod() + " Command took " + (commandReceived - commandStart) + " milliseconds\n");
+//            LOGGER.debug("parse4cn1: " + (request.getHttpMethod() != null ? request.getHttpMethod() : "<no httpMethod??!>")
+//                    + " (" + (commandReceived - commandStart) + " ms). Response: "
+//                    //                    + (request.getResponseData() == null ? "<null>" : request.getResponseData().toString()));
+//                    + (request.getResponseData() == null ? "<null>" : new String(request.getResponseData())));
+//        }
+
+//        });
+//        response.extractResponseData(request);
+//        long commandReceived = System.currentTimeMillis();
+
+//        if (LOGGER.isDebugEnabled()) {
+////            LOGGER.debug("Parse " + request.getHttpMethod() + " Command took " + (commandReceived - commandStart) + " milliseconds\n");
+//            LOGGER.debug("parse4cn1: " + (request.getHttpMethod() != null ? request.getHttpMethod() : "<no httpMethod??!>")
+//                    + " (" + (commandReceived - commandStart) + " ms). Response: "
+//                    //                    + (request.getResponseData() == null ? "<null>" : request.getResponseData().toString()));
+//                    + (request.getResponseData() == null ? "<null>" : new String(request.getResponseData())));
+//        }
+
+//        return response;
+    }
+
     /**
      * Add the HTTP header field associated with the provided key and value.
      *
-     * @param key The header's key.
+     * @param key   The header's key.
      * @param value The header's value.
      * @throws ParseException if anything goes wrong.
      */
@@ -161,8 +271,7 @@ public abstract class ParseCommand {
      * Creates and initializes a network connection request.
      *
      * @param response The response associated with the request. This response
-     * object will be updated with the error information if the request fails.
-     *
+     *                 object will be updated with the error information if the request fails.
      * @return The created connection request.
      */
     protected ConnectionRequest createConnectionRequest(final ParseResponse response) {
@@ -204,7 +313,7 @@ public abstract class ParseCommand {
      * calls.
      *
      * @param addJson If true, the corresponding content-type header field is
-     * also set.
+     *                also set.
      * @throws ParseException if anything goes wrong.
      */
     protected void setupDefaultHeaders(boolean addJson) throws ParseException {
@@ -265,7 +374,7 @@ public abstract class ParseCommand {
     /**
      * Adds the specified key-value pair as an argument to the HTTP request.
      *
-     * @param key The key of the argument.
+     * @param key   The key of the argument.
      * @param value The value for {@code key}.
      * @throws ParseException if anything goes wrong.
      */
@@ -282,7 +391,7 @@ public abstract class ParseCommand {
      * performed.
      *
      * @param progressCallback The callback to be set. It will replace any
-     * previously set callback.
+     *                         previously set callback.
      */
     public void setProgressCallback(final ProgressCallback progressCallback) {
         this.progressCallback = progressCallback;
