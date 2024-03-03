@@ -28,12 +28,12 @@ import com.codename1.ui.events.ActionListener;
 import com.codename1.util.AsyncResource;
 import com.codename1.util.AsyncResult;
 import com.codename1.util.SuccessCallback;
-import com.parse4cn1.Parse;
-import com.parse4cn1.ParseConstants;
-import com.parse4cn1.ParseException;
-import com.parse4cn1.ParseUser;
-import com.parse4cn1.callback.ProgressCallback;
-import com.parse4cn1.util.Logger;
+import com.todocatalyst.parse4cn1m2.Parse;
+import com.todocatalyst.parse4cn1m2.ParseConstants;
+import com.todocatalyst.parse4cn1m2.ParseException;
+import com.todocatalyst.parse4cn1m2.ParseUser;
+import com.todocatalyst.parse4cn1m2.callback.ProgressCallback;
+import com.todocatalyst.parse4cn1m2.util.Logger;
 
 import java.io.IOException;
 import java.io.OutputStream;

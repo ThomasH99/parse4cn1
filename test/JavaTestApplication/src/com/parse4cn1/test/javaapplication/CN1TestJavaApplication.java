@@ -7,7 +7,7 @@ package com.parse4cn1.test.javaapplication;
 
 import com.codename1.ui.Display;
 import com.parse4cn1.ParseException;
-import com.parse4cn1.BaseParseTest;
+//import com.parse4cn1.BaseParseTest;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.WindowEvent;

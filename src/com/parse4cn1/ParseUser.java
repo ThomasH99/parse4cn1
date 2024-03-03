@@ -21,12 +21,12 @@ package com.parse4cn1;
 import ca.weblite.codename1.json.JSONException;
 import ca.weblite.codename1.json.JSONObject;
 import com.codename1.io.Util;
-import com.parse4cn1.command.ParseCommand;
-import com.parse4cn1.command.ParseDeleteCommand;
-import com.parse4cn1.command.ParseGetCommand;
-import com.parse4cn1.command.ParsePostCommand;
-import com.parse4cn1.command.ParseResponse;
-import com.parse4cn1.util.Logger;
+import com.todocatalyst.parse4cn1m2.command.ParseCommand;
+import com.todocatalyst.parse4cn1m2.command.ParseDeleteCommand;
+import com.todocatalyst.parse4cn1m2.command.ParseGetCommand;
+import com.todocatalyst.parse4cn1m2.command.ParsePostCommand;
+import com.todocatalyst.parse4cn1m2.command.ParseResponse;
+import com.todocatalyst.parse4cn1m2.util.Logger;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -248,6 +248,7 @@ public class ParseUser extends ParseObject {
         ParsePostCommand command = new ParsePostCommand(getEndPoint());
         try {
             JSONObject parseData = getParseData();
+            copyEncodedOperations();
             parseData.put(KEY_PASSWORD, password);
             command.setMessageBody(parseData);
             ParseResponse response = command.perform();

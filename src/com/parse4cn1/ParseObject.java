@@ -24,43 +24,33 @@ import ca.weblite.codename1.json.JSONObject;
 import com.codename1.io.Externalizable;
 import com.codename1.io.Log;
 import com.codename1.io.Storage;
-import com.parse4cn1.Parse.IPersistable;
-import com.parse4cn1.callback.GetCallback;
-import com.parse4cn1.command.ParseCommand;
-import com.parse4cn1.command.ParseDeleteCommand;
-import com.parse4cn1.command.ParseGetCommand;
-import com.parse4cn1.command.ParsePostCommand;
-import com.parse4cn1.command.ParsePutCommand;
-import com.parse4cn1.command.ParseResponse;
-import com.parse4cn1.encode.PointerEncodingStrategy;
-import com.parse4cn1.operation.AddToArrayOperation;
-import com.parse4cn1.operation.AddUniqueToArrayOperation;
-import com.parse4cn1.operation.DeleteFieldOperation;
-import com.parse4cn1.operation.IncrementFieldOperation;
-import com.parse4cn1.operation.ParseOperation;
-import com.parse4cn1.operation.RemoveFromArrayOperation;
-import com.parse4cn1.operation.SetFieldOperation;
-import com.parse4cn1.util.Logger;
-import com.parse4cn1.encode.ParseDecoder;
-import com.parse4cn1.util.ParseRegistry;
+import com.todocatalyst.parse4cn1m2.Parse.IPersistable;
+import com.todocatalyst.parse4cn1m2.callback.GetCallback;
+import com.todocatalyst.parse4cn1m2.command.ParseCommand;
+import com.todocatalyst.parse4cn1m2.command.ParseDeleteCommand;
+import com.todocatalyst.parse4cn1m2.command.ParseGetCommand;
+import com.todocatalyst.parse4cn1m2.command.ParsePostCommand;
+import com.todocatalyst.parse4cn1m2.command.ParsePutCommand;
+import com.todocatalyst.parse4cn1m2.command.ParseResponse;
+import com.todocatalyst.parse4cn1m2.encode.PointerEncodingStrategy;
+import com.todocatalyst.parse4cn1m2.operation.AddToArrayOperation;
+import com.todocatalyst.parse4cn1m2.operation.AddUniqueToArrayOperation;
+import com.todocatalyst.parse4cn1m2.operation.DeleteFieldOperation;
+import com.todocatalyst.parse4cn1m2.operation.IncrementFieldOperation;
+import com.todocatalyst.parse4cn1m2.operation.ParseOperation;
+import com.todocatalyst.parse4cn1m2.operation.RemoveFromArrayOperation;
+import com.todocatalyst.parse4cn1m2.operation.SetFieldOperation;
+import com.todocatalyst.parse4cn1m2.util.Logger;
+import com.todocatalyst.parse4cn1m2.encode.ParseDecoder;
+import com.todocatalyst.parse4cn1m2.util.ParseRegistry;
+
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Date;
-import java.util.Hashtable;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
+
 import com.codename1.io.Util; //THJ
 import com.codename1.testing.TestUtils;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Random;
 //import static java.util.UUID.randomUUID;
 
 /**
@@ -80,7 +70,7 @@ public class ParseObject implements IPersistable, Externalizable {
 
     private static final Logger LOGGER = Logger.getInstance();
     public static final String GUID = "guid";
-    private static final String EDITED_DATE = "edited";
+//    private static final String EDITED_DATE = "edited";
 
     private String objectId;
     private String className;
@@ -88,14 +78,16 @@ public class ParseObject implements IPersistable, Externalizable {
     boolean dirty = false;
 
     private Map<String, Object> data;
-    private Map<String, Object> oldData;
-    private Set<String> newDataFields;
+//    private Map<String, Object> encodedData;
+//    private Map<String, Object> oldData;
+//    private Set<String> newDataFields;
     private Map<String, ParseOperation> operations;
-//    private HashSet<String, ParseOperation> operations;
+    private Map<String, ParseOperation> encodedOperations; //keep a copy to already encoded operations (for which data has been sent off to Parse server) so that succeeded operations can be deleted selectively from operations (so that operations done while saving the object are not lost)
+    //    private HashSet<String, ParseOperation> operations;
 //    private List<String> dirtyKeys;
     private Set<String> dirtyKeys;
 
-//    private Map<String, Object> oldData = new HashMap<>(); //THJ: keep a copy of earlier data to enable cancelling edits
+    //    private Map<String, Object> oldData = new HashMap<>(); //THJ: keep a copy of earlier data to enable cancelling edits
 //    private HashSet<String> newDataKeys = new HashSet(); //THJ: keep a copy of earlier data to enable cancelling edits
     private Date updatedAt;
     private Date createdAt;
@@ -249,7 +241,7 @@ public class ParseObject implements IPersistable, Externalizable {
     /**
      * Creates a parse object for the specified class.
      *
-     * @param <T> The type of ParseObject to be created.
+     * @param <T>       The type of ParseObject to be created.
      * @param className The name of the class associated with this Parse object.
      * @return The newly created Parse object.
      */
@@ -306,11 +298,11 @@ public class ParseObject implements IPersistable, Externalizable {
      * ('\\u002D'). The remaining characters come from
      * <code>Character.forDigit(digit, radix)</code> ('0'-'9','a'-'z').
      *
-     * @param num the <code>int</code> to convert to <code>String</code>
+     * @param num   the <code>int</code> to convert to <code>String</code>
      * @param radix the radix (base) to use in the conversion (-1 set to max)
-     *
-     * THJ: total # values with 10 chars of 56: if generating one every
-     * millisecond, will take >26 mio years before
+     *              <p>
+     *              THJ: total # values with 10 chars of 56: if generating one every
+     *              millisecond, will take >26 mio years before
      * @return the <code>String</code> representation of the argument 139:
      */
 //    public static String longToBaseN2(long num, int radix, int length) {
@@ -322,8 +314,8 @@ public class ParseObject implements IPersistable, Externalizable {
 
     public static String longToBaseN(long num, int radix, int length) {
         final char[] digits = new char[]{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-            //            'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-            'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'};
+                //            'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+                'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'};
 //        if (radix < Character.MIN_RADIX || radix > Character.MAX_RADIX) {
         if (radix == -1) {
             radix = digits.length - 1;
@@ -457,6 +449,7 @@ public class ParseObject implements IPersistable, Externalizable {
 //        Date editedDate = getDate(EDITED_DATE);
 //        return editedDate == null ? new Date(0) : editedDate;
 //    }
+
     /**
      * @return The first time this object was saved on the server.
      */
@@ -518,7 +511,6 @@ public class ParseObject implements IPersistable, Externalizable {
     /**
      * Retrieves the {@link ParseGeoPoint} value associated with {@code key}.
      *
-     *
      * @param key The key associated with the geo point.
      * @return The retrieved point or null if there is no such {@code key} or if
      * it is not associated with a ParseGeoPoint.
@@ -539,7 +531,6 @@ public class ParseObject implements IPersistable, Externalizable {
     /**
      * Retrieves the {@link Date} value associated with {@code key}.
      *
-     *
      * @param key The key associated with the date value.
      * @return The retrieved date or null if there is no such {@code key} or if
      * it is not associated with a Date.
@@ -559,7 +550,6 @@ public class ParseObject implements IPersistable, Externalizable {
 
     /**
      * Retrieves the {@link Boolean} value associated with {@code key}.
-     *
      *
      * @param key The key associated with the boolean value.
      * @return The retrieved boolean value or null if there is no such
@@ -582,7 +572,6 @@ public class ParseObject implements IPersistable, Externalizable {
     /**
      * Retrieves the {@link Integer} value associated with {@code key}.
      *
-     *
      * @param key The key associated with the integer value.
      * @return The retrieved integer value or null if there is no such
      * {@code key} or if it is not associated with a Integer.
@@ -602,7 +591,6 @@ public class ParseObject implements IPersistable, Externalizable {
 
     /**
      * Retrieves the {@link Double} value associated with {@code key}.
-     *
      *
      * @param key The key associated with the double value.
      * @return The retrieved boolean value or null if there is no such
@@ -628,7 +616,6 @@ public class ParseObject implements IPersistable, Externalizable {
     /**
      * Retrieves the {@link Long} value associated with {@code key}.
      *
-     *
      * @param key The key associated with the long value.
      * @return The retrieved boolean value or null if there is no such
      * {@code key} or if it is not associated with a Long.
@@ -649,7 +636,6 @@ public class ParseObject implements IPersistable, Externalizable {
 
     /**
      * Retrieves the {@link String} value associated with {@code key}.
-     *
      *
      * @param key The key associated with the string value.
      * @return The retrieved boolean value or null if there is no such
@@ -722,7 +708,6 @@ public class ParseObject implements IPersistable, Externalizable {
 
     /**
      * Retrieves the object value associated with {@code key}.
-     *
      *
      * @param key The key associated with the object.
      * @return The retrieved object or null if there is no such {@code key}.
@@ -799,7 +784,7 @@ public class ParseObject implements IPersistable, Externalizable {
      * <b>Note:</b> The corresponding method in the Parse Java SDK is called
      * <a href='http://www.parse.com/docs/android/api/com/parse/ParseObject.html#add(java.lang.String,%20java.lang.Object)'>add</a>.
      *
-     * @param key The array field key.
+     * @param key   The array field key.
      * @param value The object to add.
      */
     public void addToArrayField(String key, Object value) {
@@ -813,7 +798,7 @@ public class ParseObject implements IPersistable, Externalizable {
      * <b>Note:</b> The corresponding method in the Parse Java SDK is called
      * <a href='http://www.parse.com/docs/android/api/com/parse/ParseObject.html#addAll(java.lang.String,%20java.util.Collection)'>addAll</a>.
      *
-     * @param key The array field key.
+     * @param key    The array field key.
      * @param values The objects to add.
      */
     public void addAllToArrayField(String key, Collection<?> values) {
@@ -829,7 +814,7 @@ public class ParseObject implements IPersistable, Externalizable {
      * <b>Note:</b> The corresponding method in the Parse Java SDK is called
      * <a href='http://www.parse.com/docs/android/api/com/parse/ParseObject.html#addUnique(java.lang.String,%20java.lang.Object)'>addUnique</a>.
      *
-     * @param key The array field key.
+     * @param key   The array field key.
      * @param value The object to add.
      */
     public void addUniqueToArrayField(String key, Object value) {
@@ -844,7 +829,7 @@ public class ParseObject implements IPersistable, Externalizable {
      * <b>Note:</b> The corresponding method in the Parse Java SDK is called
      * <a href='http://www.parse.com/docs/android/api/com/parse/ParseObject.html#addAllUnique(java.lang.String,%20java.util.Collection)'>addAllUnique</a>.
      *
-     * @param key The array field key.
+     * @param key    The array field key.
      * @param values The objects to add.
      */
     public void addAllUniqueToArrayField(String key, Collection<?> values) {
@@ -856,7 +841,7 @@ public class ParseObject implements IPersistable, Externalizable {
      * Atomically removes an object to the end of the array associated with a
      * given {@code key}.
      *
-     * @param key The array field key.
+     * @param key   The array field key.
      * @param value The object to remove.
      */
     public void removeFromArrayField(String key, Object value) {
@@ -870,7 +855,7 @@ public class ParseObject implements IPersistable, Externalizable {
      * <b>Note:</b> The corresponding method in the Parse Java SDK is called
      * <a href='http://www.parse.com/docs/android/api/com/parse/ParseObject.html#removeAll(java.lang.String,%20java.util.Collection)'>removeAll</a>.
      *
-     * @param key The array field key.
+     * @param key    The array field key.
      * @param values The objects to remove.
      */
     public void removeAllFromArrayField(String key, Collection<?> values) {
@@ -1028,20 +1013,20 @@ public class ParseObject implements IPersistable, Externalizable {
      * case oldData and data will both point to save object and cancel won't
      * work)s
      */
-    public void cancelEditsXXX() {
-
-        if (!isDirty()) { //THJ: added "&& objectId!=null" otherwise a new created, but empty, object is not saved, which may be necessary to create relation to it from another object
-            Logger.getInstance().warn("Ignoring request to cancel edits on not dirty object");
-            return;
-        }
-
-        data.putAll(oldData); //put back old data
-        oldData.clear();
-        for (String key : newDataFields) {
-            data.remove(key);
-        }
-        newDataFields.clear();
-    }
+//    public void cancelEditsXXX() {
+//
+//        if (!isDirty()) { //THJ: added "&& objectId!=null" otherwise a new created, but empty, object is not saved, which may be necessary to create relation to it from another object
+//            Logger.getInstance().warn("Ignoring request to cancel edits on not dirty object");
+//            return;
+//        }
+//
+//        data.putAll(oldData); //put back old data
+//        oldData.clear();
+//        for (String key : newDataFields) {
+//            data.remove(key);
+//        }
+//        newDataFields.clear();
+//    }
 
     /**
      * Removes a key from this object's data if it exists.
@@ -1087,7 +1072,7 @@ public class ParseObject implements IPersistable, Externalizable {
      * Atomically increments the number field associated with {@code key} by the
      * stated {@code amount}.
      *
-     * @param key The key of the number field to increment.
+     * @param key    The key of the number field to increment.
      * @param amount The amount to increment the key's value.
      */
     public void increment(String key, Object amount) {
@@ -1102,13 +1087,13 @@ public class ParseObject implements IPersistable, Externalizable {
             throw new IllegalArgumentException(ex.getMessage());
         }
 
-        if (false) {
-            if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
-                newDataFields.add(key);
-            } else if (oldData.get(key) == null) { //only store first (original) value, not subsequent dhanges
-                oldData.put(key, oldValue);
-            }
-        }
+//        if (false) {
+//            if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
+//                newDataFields.add(key);
+//            } else if (oldData.get(key) == null) { //only store first (original) value, not subsequent dhanges
+//                oldData.put(key, oldValue);
+//            }
+//        }
 
         data.put(key, newValue);
         operations.put(key, operation);
@@ -1136,6 +1121,10 @@ public class ParseObject implements IPersistable, Externalizable {
         }
 
         reset();
+    }
+
+    public void copyEncodedOperations() {
+        encodedOperations = new HashMap<>(operations);
     }
 
     /**
@@ -1185,6 +1174,7 @@ public class ParseObject implements IPersistable, Externalizable {
 //        synchronized (mutex) {
         saveIsPending = true;
         command.setMessageBody(getParseData());
+        copyEncodedOperations(); //create a copy of now encoded operations
         ParseResponse response = command.perform();
         if (!response.isFailed()) {
             JSONObject jsonResponse = response.getJsonObject();
@@ -1208,8 +1198,8 @@ public class ParseObject implements IPersistable, Externalizable {
     /**
      * Performs the specified ParseOperation on this object.
      *
-     * @param key The field to which the result of {@code operation} will be
-     * stored, if application.
+     * @param key       The field to which the result of {@code operation} will be
+     *                  stored, if application.
      * @param operation The ParseOperation to be performed.
      */
     void performOperation(String key, ParseOperation operation) {
@@ -1233,25 +1223,25 @@ public class ParseObject implements IPersistable, Externalizable {
         if (newValue != null) {
             data.put(key, newValue);
 
-            if (false) {
-                if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
-                    newDataFields.add(key);
-                } else if (oldData.get(key) == null) { //only store if an existing value and only first time the orginal data is changed
-                    oldData.put(key, oldValue);
-                }
-            }
+//            if (false) {
+//                if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
+//                    newDataFields.add(key);
+//                } else if (oldData.get(key) == null) { //only store if an existing value and only first time the orginal data is changed
+//                    oldData.put(key, oldValue);
+//                }
+//            }
         } else {
             data.remove(key);
 
-            if (false) {
-                if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
-                    if (newDataFields.contains(key)) { //only store if an existing value and only first time the orginal data is changed
-                        newDataFields.remove(key);
-                    } else if (oldData.get(key) == null) { //only store if an existing value and only first time the orginal data is changed
-                        oldData.put(key, oldValue);
-                    }
-                }
-            }
+//            if (false) {
+//                if (oldValue == null) { //only store if an existing value and only first time the orginal data is changed
+//                    if (newDataFields.contains(key)) { //only store if an existing value and only first time the orginal data is changed
+//                        newDataFields.remove(key);
+//                    } else if (oldData.get(key) == null) { //only store if an existing value and only first time the orginal data is changed
+//                        oldData.put(key, oldValue);
+//                    }
+//                }
+//            }
         }
         operations.put(key, operation);
         dirtyKeys.add(key);
@@ -1262,16 +1252,15 @@ public class ParseObject implements IPersistable, Externalizable {
      * Fetches this object with the data from the server. Call this whenever you
      * want the state of the object to reflect exactly what is on the server.
      *
-     * @param <T> The concrete type of ParseObject to be fetched.
+     * @param <T>       The concrete type of ParseObject to be fetched.
      * @param className The name of the class associated with this Parse object.
-     * @param objectId The id of the object to be fetched. This is the same id
-     * that was returned from the server when the object was created.
+     * @param objectId  The id of the object to be fetched. This is the same id
+     *                  that was returned from the server when the object was created.
      * @return The ParseObject that was fetched.
-     *
      * @throws ParseException if anything goes wrong.
      */
     public static <T extends ParseObject> T fetch(final String className,
-            final String objectId) throws ParseException {
+                                                  final String objectId) throws ParseException {
 
         ParseGetCommand command
                 = new ParseGetCommand(toEndPoint(className), objectId);
@@ -1300,7 +1289,6 @@ public class ParseObject implements IPersistable, Externalizable {
      * @param <T> The concrete type of ParseObject to be fetched.
      * @return The ParseObject that was fetched or this object if the criteria
      * for fetching are not met.
-     *
      * @throws ParseException if anything goes wrong.
      */
     public <T extends ParseObject> T fetchIfNeeded() throws ParseException {
@@ -1369,8 +1357,8 @@ public class ParseObject implements IPersistable, Externalizable {
      * fetch is completed.
      *
      * @param callback The objects whose
-     * {@link GetCallback#done(com.parse4cn1.ParseObject, com.parse4cn1.ParseException)}
-     * method is invoked when the fetch operation is completed.
+     *                 {@link GetCallback#done(com.parse4cn1.ParseObject, com.parse4cn1.ParseException)}
+     *                 method is invoked when the fetch operation is completed.
      */
     public final <T extends ParseObject> void fetchIfNeeded(GetCallback<T> callback) {
         ParseException exception = null;
@@ -1393,7 +1381,7 @@ public class ParseObject implements IPersistable, Externalizable {
      *
      * @param jsonObject The JSON object containing the data to be set.
      */
-    public void setData(JSONObject jsonObject) {
+    public void setDataORG(JSONObject jsonObject) {
 //        waitUntilSaved(); //NO wait here since used to update data after saving to Parse
 //        synchronized (mutex) {
 
@@ -1414,6 +1402,67 @@ public class ParseObject implements IPersistable, Externalizable {
         setDirty(false);
         this.operations.clear();
         this.dirtyKeys.clear();
+    }
+
+//    public void setData(JSONObject jsonObject) {
+//setData();
+//    }
+
+    public void setData(JSONObject jsonObject) {
+//        waitUntilSaved(); //NO wait here since used to update data after saving to Parse
+//        synchronized (mutex) {
+        Iterator<?> it = jsonObject.keys();
+        while (it.hasNext()) {
+            String key = (String) it.next();
+            Object value = jsonObject.opt(key);
+//            if (encodedData == null || Objects.equals(encodedData.get(key), value)) {
+            if (Parse.isReservedKey(key)) {
+                setReservedKey(key, value);
+            } else if (ParseConstants.FIELD_ACL.equals(key)) {
+//                setACL((ParseACL) value);
+                setACL(ParseACL.createACLFromJSONObject((JSONObject) value));
+            } else {
+                put(key, ParseDecoder.decode(value));
+            }
+//            }
+        }
+//        if(encodedData!=null) {
+//        for(String key:encodedData.keySet()) {
+//            if(!Parse.isReservedKey(key)) {
+//            if (Objects.equals(encodedData.get(key),data.get(key)))
+//                this.dirtyKeys.remove(key);
+//        }
+//        }
+//            setDirty(!dirtyKeys.isEmpty());
+//        } else {
+//            setDirty(false);
+//            this.dirtyKeys.clear();
+//        }
+        if (encodedOperations != null) {
+            for (String key : encodedOperations.keySet()) { //only check keys for already encoded operations, any other fields modified will stay
+                /**
+                 * check of different combinations:
+                 * encoded operation followed by other operation:
+                 * delete field -> set field: deleteOp != setOp so
+                 * delete field -> delete field: will delete 2nd operation but that would be OK
+                 * set field to A -> set field to B: opA != opB so opB remains
+                 * set field to A -> set field to A: will delete 2nd operation but that would be OK
+                 * set field -> delete field: setOp!= delOp so 2nd operation stays
+                 */
+                //if an already encoded operation has been changed, it replaces the earlier one
+                if (Objects.equals(encodedOperations.get(key), operations.get(key))) {
+                    this.operations.remove(key);
+                    dirtyKeys.remove(key); //if there's no changed operation for the field/key, it cannot be dirty
+                }
+            }
+            encodedOperations.clear();
+        } else {
+            this.operations.clear();
+        }
+
+//        setDirty(false);
+//        this.operations.clear();
+//        this.dirtyKeys.clear();
     }
 
     /**
@@ -1454,22 +1503,22 @@ public class ParseObject implements IPersistable, Externalizable {
         } else if (ParseConstants.FIELD_UPDATED_AT.equals(key)) {
             setUpdatedAt(Parse.parseDate(value.toString()));
         } else //code from Android SDK:
-        //        if (key.equals(KEY_ACL)) {
-        //            ParseACL acl = ParseACL.createACLFromJSONObject(json.getJSONObject(key), decoder);
-        //            builder.put(KEY_ACL, acl);
-        //            continue;
-        //        }
-        if (key.equals(KEY_ACL)) {
-            ParseACL acl;
+            //        if (key.equals(KEY_ACL)) {
+            //            ParseACL acl = ParseACL.createACLFromJSONObject(json.getJSONObject(key), decoder);
+            //            builder.put(KEY_ACL, acl);
+            //            continue;
+            //        }
+            if (key.equals(KEY_ACL)) {
+                ParseACL acl;
 //            try {
 //                acl = ParseACL.createACLFromJSONObject(new JSONObject((String)value));
-            acl = ParseACL.createACLFromJSONObject((JSONObject) value);
-            data.put(KEY_ACL, acl);
+                acl = ParseACL.createACLFromJSONObject((JSONObject) value);
+                data.put(KEY_ACL, acl);
 //            } catch (JSONException ex) {
 //                Log.e( ex);
 //            }
 //            continue;
-        }
+            }
     }
 
     private static String toEndPoint(final String className) {
@@ -1482,7 +1531,7 @@ public class ParseObject implements IPersistable, Externalizable {
                 + value.getClass() + "'");
     }
 
-/////////////////// THJ added below    
+    /////////////////// THJ added below
     /* package for tests */ boolean isDataAvailable(String key) {
 //    synchronized (mutex) { //THJ
 //      return isDataAvailable() || estimatedData.containsKey(key);

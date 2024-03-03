@@ -29,6 +29,7 @@ import com.parse4cn1.encode.IParseObjectEncodingStrategy;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.Objects;
 
 /**
  * This class defines an operation to delete a field (key-value pair) from a
@@ -75,4 +76,15 @@ public class DeleteFieldOperation implements ParseOperation, Externalizable {
         return "DeleteFieldOperation";
     }
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        return true;
+    }
+
+//    @Override
+//    public int hashCode() {
+//        return Objects.hash(value);
+//    }
 }

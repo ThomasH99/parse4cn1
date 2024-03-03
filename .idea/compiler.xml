@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="parse4cn1-2-android" />
+        <module name="parse4cn1-2-javase" />
+        <module name="parse4cn1-2-common" />
+        <module name="parse4cn1-2-ios" />
+        <module name="parse4cn1-2-javascript" />
+        <module name="parse4cn1-2-win" />
+      </profile>
+    </annotationProcessing>
+  </component>
+</project>

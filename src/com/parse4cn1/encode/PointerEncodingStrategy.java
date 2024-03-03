@@ -19,9 +19,9 @@
 
 package com.parse4cn1.encode;
 
-import com.parse4cn1.ParseObject;
+import com.todocatalyst.parse4cn1m2.ParseObject;
 import ca.weblite.codename1.json.JSONObject;
-import com.parse4cn1.ParseException;
+import com.todocatalyst.parse4cn1m2.ParseException;
 
 /**
  * This class defines a Parse object encoding strategy based on pointers.

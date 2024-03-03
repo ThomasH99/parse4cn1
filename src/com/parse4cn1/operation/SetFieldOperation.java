@@ -24,9 +24,11 @@ import com.parse4cn1.ParseException;
 import com.parse4cn1.ParseObject;
 import com.parse4cn1.encode.IParseObjectEncodingStrategy;
 import com.parse4cn1.encode.ParseEncoder;
+
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.Objects;
 
 /**
  * This class defines an operation to set the value of a field (key) of a
@@ -72,5 +74,18 @@ public class SetFieldOperation implements ParseOperation, Externalizable {
     @Override
     public String getObjectId() {
         return "SetFieldOperation";
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        SetFieldOperation that = (SetFieldOperation) o;
+        return Objects.equals(value, that.value);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(value);
     }
 }

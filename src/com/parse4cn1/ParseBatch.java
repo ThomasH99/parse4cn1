@@ -21,10 +21,10 @@ import ca.weblite.codename1.json.JSONObject;
 import com.codename1.io.Util;
 import com.codename1.util.StringUtil;
 import com.codename1.util.SuccessCallback;
-import com.parse4cn1.command.ParseCommand;
-import com.parse4cn1.command.ParsePostCommand;
-import com.parse4cn1.command.ParseResponse;
-import com.parse4cn1.util.Logger;
+import com.todocatalyst.parse4cn1m2.command.ParseCommand;
+import com.todocatalyst.parse4cn1m2.command.ParsePostCommand;
+import com.todocatalyst.parse4cn1m2.command.ParseResponse;
+import com.todocatalyst.parse4cn1m2.util.Logger;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -112,6 +112,7 @@ public class ParseBatch {
                 objData.put("method", method);
                 objData.put("path", pathPrefix + getObjectPath(object, opType)); //THJ commented out to prevent compile errors while waiting to switch to new version of parse4cn1
                 objData.put("body", object.getParseData());
+                object.copyEncodedOperations();
             } catch (JSONException ex) {
                 throw new ParseException(ParseException.INVALID_JSON,
                         ParseException.ERR_PREPARING_REQUEST, ex);
@@ -195,11 +196,45 @@ public class ParseBatch {
                 LOGGER.error("Request failed.");
                 LOGGER.error("executeInBackground Request failed, response not ParseResponse= " + response);
 //            throw response.getException();
-                onError.onSucess((ParseException) response);
+//                onError.onSucess((ParseException) response);
+                onError.onSucess((Throwable) response);
             }
         };
 
-        command.perform(callback, callback);
+        SuccessCallback successCallback = response -> {
+            if (response instanceof ParseResponse) {
+                if (!((ParseResponse) response).isFailed()) {
+                    try {
+                        processParseResponse((ParseResponse) response);
+                        result.onSucess((ParseResponse) response);
+                    } catch (ParseException parseException) {
+                        succeeded = false;
+                        LOGGER.error("executeInBackground Request failed, exception= " + parseException + "; cause=" + parseException.getCause().getMessage() + "; stackTrace=" + parseException.getCause().getStackTrace());
+                        onError.onSucess(parseException);
+                    }
+                }
+            }
+        };
+
+        SuccessCallback errorCallback = response -> {
+            if (response instanceof ParseResponse) {
+                if (((ParseResponse) response).isFailed()) {
+                    succeeded = false;
+                    LOGGER.error("executeInBackground Request failed, response= " + response);
+                    onError.onSucess(((ParseResponse) response).getException());
+                }
+            } else {
+                succeeded = false;
+                LOGGER.error("Request failed.");
+                LOGGER.error("executeInBackground Request failed, response not ParseResponse= " + response);
+//            throw response.getException();
+//                onError.onSucess((ParseException) response);
+                onError.onSucess((Throwable) response);
+            }
+        };
+
+        if (false) command.perform(callback, callback);
+        else command.perform(successCallback, errorCallback);
 //         command.perform(res->{result.onSucess(res);}, onError);
 //        
 //        if (!response.isFailed()) {
